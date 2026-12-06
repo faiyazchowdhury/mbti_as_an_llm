@@ -82,16 +82,22 @@ neurons graded again, like real activations, instead of plain text.
 - **Inputs:** thoughts from all of the neuron's input connections, pooled into
   one list. That includes its own thoughts from last tick, shrunk by decay,
   which is its working memory.
-- **Output:** **one** list of thoughts, copied identically to every output
-  connection, like one spike going down every branch of an axon. The number of
+- **Output:** **one** list of thoughts, sent down every output connection, like
+  one spike going down every branch of an axon. Its weight is **split** across
+  the connections, so fan-out and loops can't create weight. The number of
   outputs doesn't change what the LLM does.
 
 ### The LLM's task: write the next thoughts and cite their sources
 
 One task covers everything:
-- **Grouping:** several inputs that mean the same thing become one thought.
-- **Inference:** different inputs combine into a new conclusion.
+- **Grouping:** inputs that say the same thing in different words become one thought.
+- **Inference and leaps:** inputs combine into a conclusion, an implication, a
+  consequence or a new idea. Leaps are welcome. Changing the facts isn't.
 - **Pass-through:** one input is kept as is.
+
+Each output is **one idea**. Different people, objects or facts stay separate
+thoughts. (In the first run, neurons crushed six separate people into one
+run-on sentence, which made S behave like N and left F nothing to filter.)
 
 ```json
 [
@@ -131,47 +137,45 @@ The prompt is designed to:
 - **hide the weights** (start this way), so it reasons about meaning and leaves
   importance to the code;
 - **forbid filtering:** every input must be cited at least once, because dropping
-  is F's job, done in code.
+  is F's job, done in code. (Code also passes through any input the LLM didn't cite.)
+- **allow leaps:** an earlier draft said "do not add anything that does not follow
+  from the inputs". That stopped invention along with hallucination, so loops
+  only restated facts. Now only changing the facts is forbidden.
 
-Draft:
-
-```
-You are one small part of a larger mind. You receive thoughts and produce
-the thoughts that follow from them.
-
-Rules:
-- Each output thought is one short line.
-- Each output lists which input thoughts it comes from.
-- Merge inputs that mean the same thing into one thought.
-- Combine inputs into a conclusion when one follows.
-- Keep an input as-is when nothing combines with it.
-- Every input must be used by at least one output.
-- Do not add anything that does not follow from the inputs.
-
-Reply only with JSON: [{"text": "...", "from": [ids]}]
-
-Inputs:
-1. I am hungry
-2. It is night
-3. The fridge is empty
-```
+The current prompt, with two worked examples (one combining, one keeping things
+separate), is in `mbti_llm/prompts.py`. Its replies are forced into valid JSON by
+constrained decoding.
 
 ### What one neuron does each tick
 
-1. **Collect:** pool thoughts from all inputs, plus its own decayed thoughts
-   from last tick.
-2. **Think (LLM):** write output thoughts with citations.
-3. **Weigh (code):** apply the split rule.
-4. **Noise (code):** only if P's noise is set to "everywhere" (section 6).
-5. **Threshold (code):** drop thoughts below θ (F).
-6. **Cap (code):** keep the top `capacity` thoughts.
-7. **Send:** copy the list to every output connection.
+1. **Habituate (code):** an input the neuron has received before, or a
+   near-identical rewording (≥ 80% word overlap), is scaled by 0.5 for each
+   earlier sighting. Fixed for every personality.
+2. **Collect:** pool the inbox with its own decayed thoughts from last tick.
+3. **Think (LLM):** write output thoughts with citations.
+4. **Weigh (code):** apply the split rule.
+5. **Noise (code):** only if P's noise is set to "everywhere" (section 6).
+6. **Threshold (code):** drop thoughts below θ × the strongest (F) and below a
+   fixed floor.
+7. **Cap (code):** keep the top `capacity` thoughts.
+8. **Send:** split the list's weight across the output connections.
+
+### Habituation
+
+This comes from the very first idea in the conversation: neurons tire of a
+constant signal. Without it, loops just re-chewed the same facts: in the first
+INTP run, none of its 50 distinct thoughts went beyond the input. With it, a thought that
+comes back unchanged fades, so a loop only stays alive by producing something
+new. Recursion becomes "rethink until something new appears", not "repeat".
 
 ### Consciousness
 
-Consciousness is **not** an LLM call. Code adds P's noise to the surviving
-thoughts, picks the strongest, and sends it down the action path as the
-intention.
+Consciousness is **not** an LLM call. It collects what reaches it, habituates
+like any cell, and applies F's threshold. Then **every tick** while it holds
+thoughts, it adds P's noise, acts on the strongest, and removes it. The choice
+goes to the whole action path at **full weight**, like one command reaching
+every muscle. (In the first run it chose only when new input arrived, so a wide
+network that delivers everything at once got only one choice.)
 
 ## 5. Senses and motor
 
@@ -193,6 +197,12 @@ photoreceptors versus cortex. So:
   Without real loudness, F would collapse into a simple agreement count. The
   LLM's own bias in these ratings is still there, but it's identical for every
   personality, because the output is reused.
+- **Goal broadcast.** The task's question ("choose which 3 to save") goes to
+  every first-layer neuron, identically for every personality. In the first
+  run, only sensors whose aspect covered the question passed it on. Exactly
+  the neurons that had it reached a decision, and the rest only described the
+  scene. In a brain, the current goal is held in working memory and biases
+  processing everywhere, not seen by one patch of retina.
 
 **Receptive fields** (how the input is split among sensors):
 
@@ -210,6 +220,12 @@ The mirror of the senses. It turns the action path's final output into a normal
 reply or a task action (e.g. `pull arm 3`). It has its own prompt, is fixed
 across personalities, and is the only part that knows the world's action
 format. The mind's neurons never need to.
+
+The motor sees the task's answer format, including the list of options, and
+may make the final pick when the mind hands it a short list. To tell the
+personality's choices from the motor's, each run logs which picked options
+were already in the mind's final intentions (`from_mind`) and which the motor
+added (`added_by_motor`).
 
 ## 6. Layout and dials
 
@@ -323,7 +339,7 @@ Known interactions with noise everywhere:
 ### Decay (the dopamine dial)
 
 Each tick, a neuron's own previous thoughts come back as input with
-`w × (1 − d)`. Slow decay means thoughts stay active longer (working memory)
+`w × (1 − d)`. Decay acts on working memory only, not on messages in flight. Slow decay means thoughts stay active longer (working memory)
 and loops run longer.
 
 ### Summary
@@ -382,10 +398,13 @@ Also track the cost of each config: latency, number of LLM calls, tokens.
 
 ## 9. Open questions
 
-**Blocking the first build:**
-1. **Hardware.** Where Gemma runs (local machine with what GPU/RAM, or Colab),
-   and so which size.
-2. **First task.** Proposed: a multi-armed bandit, which tests P directly.
+**Decided:**
+1. **Hardware.** Gemma 3 4B (Q4 GGUF) through llama.cpp on the cloud session's
+   CPU, about 10 s per call. Gemma 3 1B was too weak: it cited the wrong inputs
+   and invented connections. Gemma Scope 2 covers Gemma 3, so Level 2 stays
+   possible.
+2. **First task.** The sinking boat (`prompts/boat.yaml`). The bandit comes
+   later, as the clean number-based test for P.
 
 **Can wait:**
 3. **Salience vs. confidence.** Should `w` mean how loud a thought is, how sure
