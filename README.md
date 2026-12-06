@@ -22,7 +22,7 @@ F or P.
 | **Introversion** | Recursion: output loops back in as input before acting | Recurrent circuits, default mode network, inner speech, efference copies | Recurrent nets, chain-of-thought, draft → critique → revise loops | **Extraversion**: input goes straight to output |
 | **Intuition** | Compression through a bottleneck: keep the pattern, drop the detail | Cortical abstraction | Information bottleneck, autoencoders, dimensionality reduction | **Sensing**: raw detail kept as it is |
 | **Feeling** | High threshold, sparsity: small signals are dropped, a few strong ones decide | Oxytocin recruiting inhibitory interneurons, which makes neurons adapt (saturate) faster | Sparse codes, top-k activations, L1, pruning | **Thinking**: low threshold, every small signal counts (dense) |
-| **Perceiving** | Exploration: sometimes act on something other than the strongest option | Phasic noradrenaline from the locus coeruleus | High sampling temperature, bandit exploration | **Judging**: always take the most likely option |
+| **Perceiving** | Exploration: sometimes act on something other than the strongest option | High *tonic* noradrenaline from the locus coeruleus (adaptive gain theory) | High sampling temperature, bandit exploration | **Judging**: always take the most likely option |
 
 A fifth dial with no MBTI letter: **dopamine as decay rate**. Dopamine slows how
 fast a neuron "saturates", which lets a thought stay active longer (working
@@ -66,8 +66,9 @@ unmodified LLM:
 Minds are arranged in layers, with several minds per layer, in a
 perception–action cycle. Perception runs inward to
 consciousness, and action runs outward to the world. Introversion is
-**loop-back connections** from the action path into the perception path, often
-to *earlier* minds, not the same one.
+**random back-wiring**: with probability `p_I`, a mind's connection points back
+to a random *earlier* mind instead of the next one. The wiring is drawn once
+from a seed, like a connectome.
 
 ```
             PERCEPTION (inward)
@@ -82,7 +83,7 @@ world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 
 | Trait | Where it lives in this layout |
 |---|---|
-| I | Number and strength of loop-back connections from the action path to the perception path |
+| I | `p_I`: the probability that a connection points back to a random earlier mind instead of forward |
 | N | How quickly layers narrow going inward (e.g. 8 → 4 → 2 minds vs. 8 → 8 → 8). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
 | F | The weight threshold on each connection |
 | P | The sampling temperature at consciousness |

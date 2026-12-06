@@ -72,7 +72,7 @@ These are done by plain code, not the LLM:
 |---|---|
 | F: threshold θ | Drop thoughts with `w < θ` before passing them on or deciding. High θ = F (sparse), low θ = T (dense). |
 | N: layer widths | Not an operation on one file: it's how many minds each layer has (see section 3). |
-| I: loop count / strength | Feed the file back through minds n times before acting. E acts after one pass. |
+| I: back-wiring probability p_I | Not an operation on one file: it's how often connections point back to earlier minds (see section 3). |
 | P: temperature T | Pick the thought to act on with `softmax(w / T)`. T → 0 always picks the heaviest (J). Higher T sometimes picks a weaker one (P). |
 | Dopamine: decay d | Each tick, `w *= (1 - d)` unless the thought is reinforced. Slow decay = longer working memory. |
 
@@ -83,10 +83,8 @@ Minds sit in two pathways that meet at consciousness:
 - **Perception (inward):** world → outer₁ → outer₂ → … → inner → consciousness
 - **Action (outward):** consciousness → inner → … → outer₂ → outer₁ → world
 
-Recursion (I) is **not** one LLM talking to itself. It's connections from minds
-on the action path back into the perception path, often to an earlier, outer
-mind. The rehearsed action becomes new input instead of (or as well as) reaching
-the world. This is roughly inner speech or an efference copy.
+Recursion (I) is **not** one LLM talking to itself. It's connections that point
+back to an *earlier* mind anywhere along the whole path. See "I is random back-wiring" below.
 
 ```
             PERCEPTION (inward)
@@ -101,6 +99,40 @@ world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 
 The diagram shows one mind per layer for readability. Each layer actually has
 several minds in parallel, each seeing a different slice of the input.
+
+### I is random back-wiring (recursion)
+
+The whole path (outer perception minds → … → consciousness → … → outer action
+minds) is ordered from earliest to latest. Each mind's outgoing connection
+normally goes to the next mind forward. **With probability `p_I`, it instead
+points to a randomly chosen earlier mind.** That's the I dial.
+
+- **E (`p_I ≈ 0`):** almost everything flows forward, so input goes straight
+  through to output.
+- **I (`p_I` high):** many connections loop back. Some land near (a small
+  rethink), some land far (a rehearsed action becomes new perceptual input).
+
+One rule covers every kind of loop:
+- **action → perception:** inner speech, rehearsal, an efference copy;
+- **perception → earlier perception:** top-down feedback, where what you think
+  shapes what you notice (close to Jung's "subjective factor");
+- **action → earlier action:** revising a plan before it reaches the world.
+
+This is close to "small-world" rewiring in network science: start from an
+orderly chain and rewire some edges at random.
+
+Defaults (all could become dials later):
+
+| Choice | Default | Why |
+|---|---|---|
+| When the randomness happens | **Once, at build time**, from a seed. The wiring stays fixed after that. | It's a connectome, truly α. Different seeds give different individuals of the same type. It also keeps I separate from P, the per-decision randomness. |
+| Redirect or copy | **Redirect**: a back-wired connection goes back *instead of* forward | A high-I mind is visibly slower to act, as the theory predicts |
+| Which earlier mind | **Biased toward nearby minds**: short loops common, long loops rare | More brain-like |
+| Stopping | Decay and the F threshold make loops fade out. A **hard cap** on ticks per action is a safety limit. | No infinite loops |
+
+The number of separate kinds of loops could later be split into separate dials
+(e.g. top-down "expectation strength" vs. rehearsal). If they behave the same,
+keep one dial. If they differ, MBTI's I may be blending two mechanisms.
 
 ### N is the narrowing of layers (compression)
 
@@ -145,7 +177,7 @@ Where each dial lives:
 
 | Dial | Location |
 |---|---|
-| I | Number and strength of action → perception loop-back connections |
+| I | `p_I`: probability a connection points back to a random earlier mind (fixed at build time) |
 | N | Layer widths going inward. N: e.g. 8 → 4 → 2. S: e.g. 8 → 8 → 8. |
 | F | Threshold θ on each connection |
 | P | Temperature T at consciousness |
@@ -158,7 +190,7 @@ One set of dials gives one type. Rough sketch:
 
 ```yaml
 # INTP-ish
-loops: 3            # I
+p_I: 0.4            # I (seed sets the actual wiring)
 layers: [8, 4, 2]   # N (minds per layer)
 threshold: 1        # T (low)
 temperature: 1.2    # P
@@ -167,7 +199,7 @@ decay: 0.05
 
 ```yaml
 # ESFJ-ish
-loops: 0            # E
+p_I: 0.0            # E
 layers: [8, 8, 8]   # S
 threshold: 7        # F (high)
 temperature: 0.0    # J
@@ -186,7 +218,7 @@ tasks where the theory makes a prediction:
 |---|---|---|
 | P | Multi-armed bandit | Higher T → more exploration, more regret early, may find the better arm |
 | F | Inputs with small contradictory details | High θ ignores them; low θ catches them |
-| I | Tasks with checkable errors | More loops → more self-correction, higher latency |
+| I | Tasks with checkable errors | Higher `p_I` → more self-correction, higher latency. Different seeds of the same type should vary, but less than different types do. |
 | N | Detail recall vs. abstraction/generalization | Narrower layers → better abstraction, worse literal recall |
 | Decay | Multi-step tasks needing earlier facts | Slow decay → better retention |
 
@@ -223,6 +255,9 @@ The early Gemini answers overstated several things:
   design it's applied by our own wiring, which is fine.)
 - "L1 / pruned LLMs are more emotional" isn't a real finding. Pruned models do
   lose rare and subtle cases first and can become more biased.
+- The Gemini answers said phasic noradrenaline drives exploration. In
+  Aston-Jones & Cohen's adaptive gain theory it's the other way round: phasic
+  bursts support exploitation, and a high tonic baseline supports exploration.
 - Predicting personality from brain wiring works only weakly (Openness best,
   and only modestly).
 - Brian Little's Free Trait Theory does say acting against type has a cost.
