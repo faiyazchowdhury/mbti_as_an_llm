@@ -15,9 +15,11 @@ class Fixed:
     sensors: int = 6               # number of sense cells
     capacity: int = 6              # max thoughts a neuron holds
     weight_floor: float = 0.5      # absolute minimum weight; lets loops fade out
-    max_ticks: int = 12            # safety cap on ticks per run
+    max_ticks: int = 10            # safety cap on ticks per run
+    habituation: float = 0.5       # weight factor each time a neuron receives a thought it has seen before
+    same_thought: float = 0.8      # word overlap (Jaccard) at which two thoughts count as the same for habituation
     short_input_words: int = 200   # below this, sensors split by aspect instead of position
-    max_observations: int = 6      # per sensor
+    max_observations: int = 10     # per sensor
     aspects: list[str] = field(default_factory=lambda: [
         "the people or things involved",
         "what is happening",

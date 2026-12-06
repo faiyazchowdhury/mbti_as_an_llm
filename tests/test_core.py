@@ -74,3 +74,21 @@ def test_J_is_deterministic_P_varies():
     mind_p = Mind(Personality(noise=1.5), llm)
     picks_p = {mind_p._choose(ts, random.Random(s)).text for s in range(50)}
     assert len(picks_p) > 1
+
+
+def test_habituation_weakens_repeats_and_rewordings():
+    from mbti_llm.neuron import Habituation
+    h = Habituation(0.5, 0.8)
+    first = h.apply([Thought("A doctor is on the boat", 8)])
+    again = h.apply([Thought("a doctor is on the boat.", 8)])
+    new = h.apply([Thought("The survivors will need medical care", 8)])
+    assert first[0].w == 8 and again[0].w == 4 and new[0].w == 8
+
+
+def test_fan_out_splits_weight_so_loops_cannot_grow_it():
+    llm = EchoLLM()
+    fixed = Fixed()
+    sensed = sense("A boat is sinking. Save three people. The captain can sail.", llm, fixed)
+    res = Mind(Personality(p_I=0.6, layers=[4, 2, 1], decay=0.0), llm, fixed).run(sensed, "x", goal="Pick 3")
+    total_in = sum(t.w for s in sensed for t in s) + 10 * 4
+    assert all(i["w"] <= total_in for i in res.intentions)

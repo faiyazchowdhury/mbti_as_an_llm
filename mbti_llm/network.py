@@ -19,7 +19,7 @@ from pathlib import Path
 from .config import Fixed, Personality
 from .llm import LLM
 from .mind import MindFile, Thought, merge_same_text
-from .neuron import Neuron
+from .neuron import Habituation, Neuron, threshold_and_cap
 from .prompts import MOTOR_PROMPT, MOTOR_SCHEMA
 
 
@@ -47,6 +47,7 @@ class RunResult:
     cache_hits: int
     llm_seconds: float
     choices: list[dict] = field(default_factory=list)
+    merge_stats: dict = field(default_factory=dict)
     wiring: dict = field(default_factory=dict)
 
 
@@ -126,11 +127,13 @@ class Mind:
 
     # ------------------------------------------------------------------- run
     def run(self, sensor_thoughts: list[list[Thought]], action_format: str,
-            run_seed: int = 0, out_dir: Path | None = None) -> RunResult:
+            run_seed: int = 0, out_dir: Path | None = None, goal: str | None = None) -> RunResult:
         noise_rng = random.Random(run_seed * 7919 + self.p.seed)
         for n in self.neurons.values():
             n.rng = noise_rng
-            n.memory, n.inbox = [], []
+            n.memory, n.inbox, n.stats = [], [], []
+            n.habituation.reset()
+        c_habit = Habituation(self.fixed.habituation, self.fixed.same_thought)
         calls0, hits0, secs0 = self.llm.calls, self.llm.cache_hits, self.llm.seconds
         keep = 1.0 - self.p.decay
         floor = self.fixed.weight_floor
@@ -147,6 +150,11 @@ class Mind:
             log(0, f"S.{s}", thoughts)
             for j in forward_map(n_sensors, self.widths["P0"], s):
                 self.neurons[f"P0.{j}"].inbox.extend(thoughts)
+        # Goal broadcast: every first-layer neuron knows what is being asked.
+        # Same for every personality: part of the senses, not of the mind.
+        if goal:
+            for j in range(self.widths["P0"]):
+                self.neurons[f"P0.{j}"].inbox.append(Thought(goal, 10.0, "world"))
 
         choices: list[dict] = []
         first_motor_tick = None
@@ -159,15 +167,18 @@ class Mind:
                     continue
                 out = neuron.fire()
                 log(tick, name, out)
+                # The output's weight is split across outgoing connections, so
+                # fan-out (and loops) can't create weight out of nothing.
+                share = 1.0 / len(self.edges[name])
                 for e in self.edges[name]:
-                    pending.append((e.target, out, e.back))
+                    pending.append((e.target, [t.scaled(share) for t in out], e.back))
 
-            # Deliver messages for next tick (each hop costs one tick of decay).
+            # Deliver messages for next tick. (Decay acts on working memory only.)
             delivered_any = False
             c_inbox: list[Thought] = []
             for target, thoughts, back in pending:
-                moved = [Thought(t.text, t.w * keep, "self" if back else t.source)
-                         for t in thoughts if t.w * keep >= floor]
+                moved = [Thought(t.text, t.w, "self" if back else t.source)
+                         for t in thoughts if t.w >= floor]
                 if not moved:
                     continue
                 delivered_any = True
@@ -180,14 +191,19 @@ class Mind:
                 else:
                     self.neurons[target].inbox.extend(moved)
 
-            # Consciousness: code only. Noise, then act on the strongest thought.
+            # Consciousness: code only. It habituates like any cell, applies F's
+            # threshold, then each tick acts on its strongest thought (after P's noise).
             if c_inbox:
-                c_store = merge_same_text(c_store + c_inbox)
+                c_store = merge_same_text(c_store + c_habit.apply(c_inbox))
+            c_store = threshold_and_cap(c_store, self.p.threshold, floor, self.fixed.capacity)
+            if c_store:
                 log(tick, "C", c_store)
                 choice = self._choose(c_store, noise_rng)
                 choices.append({"tick": tick, "thought": choice.text, "w": round(choice.w, 3),
                                 "candidates": len(c_store)})
                 c_store = [t for t in c_store if t.text != choice.text]
+                # The decision goes out at full weight to the whole action path,
+                # like one command reaching every muscle.
                 for e in self.edges["C"]:
                     self.neurons[e.target].inbox.append(Thought(choice.text, choice.w, choice.source))
                 delivered_any = True
@@ -199,7 +215,7 @@ class Mind:
             if m_store:
                 log(tick, "M", m_store)
 
-            if not delivered_any and not any(n.inbox for n in self.neurons.values()):
+            if not delivered_any and not c_store and not any(n.inbox for n in self.neurons.values()):
                 break
 
         reply, intentions = self._motor(m_store, action_format)
@@ -208,13 +224,26 @@ class Mind:
             first_motor_tick=first_motor_tick,
             llm_calls=self.llm.calls - calls0, cache_hits=self.llm.cache_hits - hits0,
             llm_seconds=round(self.llm.seconds - secs0, 1), choices=choices,
-            wiring=self.wiring_summary(),
+            merge_stats=self._merge_stats(), wiring=self.wiring_summary(),
         )
         if out_dir is not None:
             out_dir.mkdir(parents=True, exist_ok=True)
             (out_dir / "personality.json").write_text(json.dumps(asdict(self.p), indent=2))
             (out_dir / "result.json").write_text(json.dumps(asdict(result), indent=2, ensure_ascii=False))
         return result
+
+    def _merge_stats(self) -> dict:
+        """Inputs in vs. thoughts the LLM wrote, per layer. In a wide (S) network
+        these should stay close; a big drop means the LLM itself is compressing."""
+        per_layer: dict[str, dict] = {}
+        for n in self.neurons.values():
+            layer = n.name.split(".")[0]
+            agg = per_layer.setdefault(layer, {"firings": 0, "in": 0, "llm_out": 0})
+            for s in n.stats:
+                agg["firings"] += 1
+                agg["in"] += s["in"]
+                agg["llm_out"] += s["llm_out"]
+        return per_layer
 
     def _choose(self, thoughts: list[Thought], rng: random.Random) -> Thought:
         """Act on the strongest thought after noise. With Gumbel noise this equals

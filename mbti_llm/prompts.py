@@ -6,18 +6,18 @@ are also identical across personalities. None of them mention MBTI, dials,
 weights, or where the cell sits in the network.
 """
 
-NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and produce the thoughts that follow from them.
+NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and produce the thoughts that come next.
 
 Rules:
-- Each output thought is one short line.
+- Each output thought is one idea, in one short line.
+- Different people, objects or facts stay separate thoughts, even when related.
+- Merge only inputs that say the same thing in different words.
+- You may go beyond the inputs: implications, consequences, possibilities, new ideas.
+- Never change the facts in the inputs.
 - Each output lists which input thoughts it comes from, by number.
-- Merge inputs that mean the same thing into one thought.
-- Combine inputs into a conclusion when one follows.
-- Keep an input as-is when nothing combines with it.
 - Every input must be used by at least one output.
-- Do not add anything that does not follow from the inputs.
 
-Example:
+Example 1:
 Inputs:
 1. The road is wet
 2. It rained this morning
@@ -26,7 +26,21 @@ Inputs:
 Output:
 {{"thoughts": [
   {{"text": "The road is wet from the morning rain", "from": [1, 2, 3]}},
+  {{"text": "The roads may be slippery for the drive to the bakery", "from": [1, 4]}},
   {{"text": "The bakery opens at 8", "from": [4]}}
+]}}
+
+Example 2:
+Inputs:
+1. A cat is in the garden
+2. A dog is in the garden
+3. The gate is open
+Output:
+{{"thoughts": [
+  {{"text": "A cat is in the garden", "from": [1]}},
+  {{"text": "A dog is in the garden", "from": [2]}},
+  {{"text": "The dog may chase the cat", "from": [1, 2]}},
+  {{"text": "The animals could get out through the open gate", "from": [1, 2, 3]}}
 ]}}
 
 Inputs:

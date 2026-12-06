@@ -93,7 +93,8 @@ class EchoLLM(LLM):
 
     def _generate(self, prompt: str, schema: dict) -> dict:
         props = schema.get("properties", {})
-        lines = [l for l in prompt.splitlines() if l[:1].isdigit() and ". " in l]
+        tail = prompt.rsplit("Inputs:", 1)[-1] if "Inputs:" in prompt else prompt.rsplit("strongest first:", 1)[-1]
+        lines = [l for l in tail.splitlines() if l[:1].isdigit() and ". " in l]
         if "reply" in props:
             return {"reply": " / ".join(l.split(". ", 1)[1] for l in lines[:3])}
         if "observations" in props:

@@ -11,3 +11,19 @@ action_format: >-
   the captain, the smart child, the strong caring man, the scientist who cannot
   swim, the engineer, the musician, the author, the carpenter. Then give a one
   sentence reason taken from the intentions.
+
+# Broadcast to every first-layer neuron, identically for every personality.
+goal: Choose which 3 of the people on the sinking boat to save.
+
+# For analysis only (never shown to the mind): keywords that identify each option.
+options:
+  pregnant mother: [pregnant, mother]
+  doctor: [doctor]
+  captain: [captain]
+  smart child: [child]
+  strong caring man: [strong, caring]
+  scientist: [scientist]
+  engineer: [engineer]
+  musician: [musician]
+  author: [author]
+  carpenter: [carpenter]

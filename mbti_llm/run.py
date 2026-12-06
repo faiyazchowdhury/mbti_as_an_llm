@@ -28,6 +28,24 @@ DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-4b-it-Q4
 ALL_TYPES = ["".join(t) for t in itertools.product("EI", "SN", "TF", "JP")]
 
 
+def mentions(text: str, keywords: list[str]) -> bool:
+    text = text.lower()
+    return any(k.lower() in text for k in keywords)
+
+
+def option_check(options: dict, res) -> dict:
+    """Which options the reply picked, and whether the mind's final intentions
+    had already narrowed down to them or the motor added them."""
+    if not options:
+        return {}
+    intentions = " ".join(i["text"] for i in res.intentions)
+    in_mind = [o for o, kw in options.items() if mentions(intentions, kw)]
+    picked = [o for o, kw in options.items() if mentions(res.reply, kw)]
+    return {"picked": picked, "in_mind": in_mind,
+            "from_mind": [o for o in picked if o in in_mind],
+            "added_by_motor": [o for o in picked if o not in in_mind]}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", required=True, help="YAML with `prompt` and `action_format`")
@@ -66,13 +84,18 @@ def main() -> None:
         for r in range(args.runs):
             out_dir = Path(args.out) / f"{stamp}_{task_name}" / f"{p.name}_run{r}"
             t0 = time.time()
-            res = mind.run(sensed, task["action_format"], run_seed=r, out_dir=out_dir)
+            res = mind.run(sensed, task["action_format"], run_seed=r, out_dir=out_dir,
+                           goal=task.get("goal"))
+            picks = option_check(task.get("options", {}), res)
             print(f"\n[{p.name} run {r}] {time.time() - t0:.0f}s, ticks={res.ticks}, "
                   f"first action at tick {res.first_motor_tick}, calls={res.llm_calls} (+{res.cache_hits} cached)")
             for it in res.intentions[:3]:
                 print(f"   intention: {it['text']}  (w={it['w']})")
             print(f"   REPLY: {res.reply}")
-            summary.append({"personality": p.name, "run": r, "reply": res.reply,
+            if picks:
+                print(f"   picked: {picks['picked']}  | from the mind: {picks['from_mind']}"
+                      f"  | added by motor: {picks['added_by_motor']}")
+            summary.append({"personality": p.name, "run": r, "reply": res.reply, **picks,
                             "ticks": res.ticks, "first_motor_tick": res.first_motor_tick,
                             "llm_calls": res.llm_calls})
     out = Path(args.out) / f"{stamp}_{task_name}" / "summary.json"

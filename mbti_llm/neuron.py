@@ -1,14 +1,16 @@
 """One neuron: an LLM call plus code that sets every weight.
 
 Each tick a neuron that received input:
-1. pools its inbox and its own decayed thoughts from last tick (working memory);
+1. habituates: inputs it has received before (or near-identical rewordings) are
+   weakened, so loops only stay alive by producing something new;
+   then pools its inbox and its own decayed thoughts from last tick (working memory);
 2. asks the LLM (shared prompt, no weights shown) for the next thoughts, each
    citing its inputs;
 3. sets weights with the split rule: an input cited by k outputs gives w/k to each;
 4. adds P's noise if noise_at == "everywhere";
 5. drops thoughts below F's threshold (relative to the strongest) and the fixed floor;
 6. keeps the top `capacity`;
-7. returns the list, which the network copies to every outgoing connection.
+7. returns the list; the network splits its weight across the outgoing connections.
 """
 
 from __future__ import annotations
@@ -20,6 +22,38 @@ from .config import Fixed, Personality
 from .llm import LLM
 from .mind import Thought, merge_same_text
 from .prompts import NEURON_PROMPT, NEURON_SCHEMA, numbered
+
+
+def words(text: str) -> frozenset[str]:
+    return frozenset("".join(c.lower() if c.isalnum() else " " for c in text).split())
+
+
+class Habituation:
+    """Remembers what a cell has received. A thought seen n times before is
+    scaled by factor**n. Fixed for every personality."""
+
+    def __init__(self, factor: float, same: float):
+        self.factor = factor
+        self.same = same
+        self.seen: list[frozenset[str]] = []
+
+    def times_seen(self, text: str) -> int:
+        w = words(text)
+        if not w:
+            return 0
+        return sum(1 for s in self.seen if len(w & s) / len(w | s) >= self.same)
+
+    def apply(self, thoughts: list[Thought]) -> list[Thought]:
+        out = []
+        for t in thoughts:
+            n = self.times_seen(t.text)
+            out.append(t.scaled(self.factor ** n) if n else t)
+        for t in thoughts:
+            self.seen.append(words(t.text))
+        return out
+
+    def reset(self) -> None:
+        self.seen = []
 
 
 def split_rule(inputs: list[Thought], outputs: list[tuple[str, list[int]]]) -> list[Thought]:
@@ -73,9 +107,13 @@ class Neuron:
         self.rng = rng
         self.memory: list[Thought] = []
         self.inbox: list[Thought] = []
+        self.habituation = Habituation(fixed.habituation, fixed.same_thought)
+        self.stats: list[dict] = []   # per firing: inputs in, thoughts out (watch for over-merging)
 
     def fire(self) -> list[Thought]:
-        inputs = merge_same_text(self.inbox + self.memory)
+        fresh = self.habituation.apply(self.inbox)
+        inputs = merge_same_text(fresh + self.memory)
+        inputs = [t for t in inputs if t.w >= self.fixed.weight_floor]
         self.inbox = []
         if not inputs:
             return []
@@ -93,6 +131,7 @@ class Neuron:
             out = add_noise(out, self.p.noise, self.rng)
         out = threshold_and_cap(out, self.p.threshold, self.fixed.weight_floor, self.fixed.capacity)
         self.memory = [t for t in out]
+        self.stats.append({"in": len(inputs), "llm_out": len(raw), "kept": len(out)})
         return out
 
     def decay(self) -> None:
