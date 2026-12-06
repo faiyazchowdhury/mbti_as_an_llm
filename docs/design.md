@@ -62,14 +62,14 @@ These are done by plain code, not the LLM:
 | Dial | Operation |
 |---|---|
 | F: threshold θ | Drop thoughts with `w < θ` before passing them on or deciding. High θ = F (sparse), low θ = T (dense). |
-| N: capacity k | Cap the file at k thoughts. The LLM merges thoughts into abstractions to fit, e.g. hungry + night + empty fridge → "Need to go out for food: 8". |
+| N: layer widths | Not an operation on one file: it's how many minds each layer has (see section 3). |
 | I: loop count / strength | Feed the file back through minds n times before acting. E acts after one pass. |
 | P: temperature T | Pick the thought to act on with `softmax(w / T)`. T → 0 always picks the heaviest (J). Higher T sometimes picks a weaker one (P). |
 | Dopamine: decay d | Each tick, `w *= (1 - d)` unless the thought is reinforced. Slow decay = longer working memory. |
 
 ## 3. Layout: perception–action cycle
 
-Minds sit in two chains that meet at consciousness:
+Minds sit in two pathways that meet at consciousness:
 
 - **Perception (inward):** world → outer₁ → outer₂ → … → inner → consciousness
 - **Action (outward):** consciousness → inner → … → outer₂ → outer₁ → world
@@ -90,15 +90,58 @@ world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
             ACTION (outward)
 ```
 
+The diagram shows one mind per layer for readability. Each layer actually has
+several minds in parallel, each seeing a different slice of the input.
+
+### N is the narrowing of layers (compression)
+
+N is how quickly layers get narrower going inward, like an autoencoder
+bottleneck:
+
+```
+S:  8 minds → 8 minds → 8 minds → consciousness
+N:  8 minds → 4 minds → 2 minds → consciousness
+```
+
+Every mind has the **same fixed capacity** (maximum number of thoughts), so fewer
+minds means fewer thought slots in the layer. That is what forces compression.
+
+When layers narrow, each mind gets thoughts from several sources (fan-in). It
+merges thoughts that mean the same thing and **adds their weights**, like a
+neuron adding up its inputs. A thought many sources share ("it's late") ends up
+heavier than one only a single source noticed ("smell of pizza"). So in a
+narrow (N) network, what reaches consciousness is what many parts of the input
+have in common: the pattern, not the detail. In a wide (S) network, each mind
+has a single source, nothing gets merged, and raw detail reaches consciousness.
+
+N and F stay independent. F asks whether a thought is loud. N, through fan-in
+and limited slots, favors thoughts many sources share. A single very loud
+thought can pass F but still lose its slot to heavily summed shared thoughts.
+
+### What one mind does each tick
+
+1. Collect thoughts from all its input minds.
+2. **Group** (LLM): the mind's LLM call says which incoming thoughts mean the
+   same thing and gives each group a short label. It returns only the
+   grouping, not weights.
+3. **Sum** (code): each group's weight is the sum of its members' weights.
+4. **Threshold** (code): drop groups below θ (F).
+5. **Cap** (code): keep the top `capacity` groups.
+6. Pass them to the next mind(s).
+
+The LLM decides what counts as "the same". Code does all the weighting, so the
+trait comes from the wiring, not from the LLM's judgment of importance.
+
 Where each dial lives:
 
 | Dial | Location |
 |---|---|
 | I | Number and strength of action → perception loop-back connections |
-| N | Capacity schedule going inward. N: e.g. 50 → 10 → 3. S: all wide, so consciousness sees near-raw detail. |
+| N | Layer widths going inward. N: e.g. 8 → 4 → 2. S: e.g. 8 → 8 → 8. |
 | F | Threshold θ on each connection |
 | P | Temperature T at consciousness |
 | Decay | Per mind, or global |
+| (fixed) | Capacity per mind, the same for every mind |
 
 ## 4. A personality is a config
 
@@ -107,7 +150,7 @@ One set of dials gives one type. Rough sketch:
 ```yaml
 # INTP-ish
 loops: 3            # I
-capacity: [50, 10, 3]  # N
+layers: [8, 4, 2]   # N (minds per layer)
 threshold: 1        # T (low)
 temperature: 1.2    # P
 decay: 0.05
@@ -116,7 +159,7 @@ decay: 0.05
 ```yaml
 # ESFJ-ish
 loops: 0            # E
-capacity: [50, 50, 50] # S
+layers: [8, 8, 8]   # S
 threshold: 7        # F (high)
 temperature: 0.0    # J
 decay: 0.3
@@ -135,7 +178,7 @@ tasks where the theory makes a prediction:
 | P | Multi-armed bandit | Higher T → more exploration, more regret early, may find the better arm |
 | F | Inputs with small contradictory details | High θ ignores them; low θ catches them |
 | I | Tasks with checkable errors | More loops → more self-correction, higher latency |
-| N | Detail recall vs. abstraction/generalization | Narrow capacity → better abstraction, worse literal recall |
+| N | Detail recall vs. abstraction/generalization | Narrower layers → better abstraction, worse literal recall |
 | Decay | Multi-step tasks needing earlier facts | Slow decay → better retention |
 
 Also track the cost of each config: latency, number of LLM calls, tokens.
@@ -148,11 +191,17 @@ Also track the cost of each config: latency, number of LLM calls, tokens.
 2. **Self-tagging.** Should looped-back thoughts carry `source: "self"`? Real
    brains tag them, and when the tag fails, people can hear their own inner
    speech as an outside voice. Trust in each source could be another dial.
-3. **How many minds** per chain, and what each one's prompt is.
-4. **Who assigns weights?** The LLM writes them, but each LLM "neuron" has its
-   own built-in personality underneath. How much does that leak through?
-5. **Which LLM** for Level 1, and a small, cheap one for many calls per tick.
-6. **Two Feeling models** came up in the conversation: a high threshold, and
+3. **How many minds** per layer, how the input is split among the outer minds,
+   and what each mind's prompt is.
+4. **How loosely the LLM groups thoughts.** Grouping is done by the LLM, so
+   loose grouping means more abstraction. Keep its instructions fixed across
+   configs so that this doesn't become a hidden N dial.
+5. **Initial weights.** Where outer minds get their first weights from the
+   world. Everything after that is summed by code, but the starting weights
+   come from an LLM, which has its own built-in personality underneath. How
+   much does that leak through?
+6. **Which LLM** for Level 1, and a small, cheap one for many calls per tick.
+7. **Two Feeling models** came up in the conversation: a high threshold, and
    weighting others' states (`V_total = V(self) + α·V(other)`). They predict
    different things. The threshold version was chosen as the main one.
 

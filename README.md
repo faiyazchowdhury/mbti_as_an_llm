@@ -63,7 +63,8 @@ unmodified LLM:
 - **Wiring**: the program's control flow, meaning which mind passes which
   thoughts to which.
 
-Minds are arranged in a perception–action cycle. Perception runs inward to
+Minds are arranged in layers, with several minds per layer, in a
+perception–action cycle. Perception runs inward to
 consciousness, and action runs outward to the world. Introversion is
 **loop-back connections** from the action path into the perception path, often
 to *earlier* minds, not the same one.
@@ -82,7 +83,7 @@ world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 | Trait | Where it lives in this layout |
 |---|---|
 | I | Number and strength of loop-back connections from the action path to the perception path |
-| N | How fast `.mind` files shrink going inward (e.g. 50 → 10 → 3 thoughts) |
+| N | How quickly layers narrow going inward (e.g. 8 → 4 → 2 minds vs. 8 → 8 → 8). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
 | F | The weight threshold on each connection |
 | P | The sampling temperature at consciousness |
 | (dopamine) | Per-tick decay of thought weights |
