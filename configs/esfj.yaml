@@ -1,0 +1,9 @@
+# ESFJ-ish. Every field is a dial; see docs/design.md section 6.
+name: ESFJ
+seed: 1
+p_I: 0.0              # E: no loops
+layers: [6, 6, 6]     # S: layers stay wide, raw detail gets through
+threshold: 0.6        # F: only thoughts at 60%+ of the strongest pass
+noise: 0.0            # J: always the strongest
+noise_at: consciousness
+decay: 0.3

@@ -1,0 +1,76 @@
+import random
+
+from mbti_llm.config import Fixed, Personality, corner
+from mbti_llm.llm import EchoLLM
+from mbti_llm.mind import Thought
+from mbti_llm.network import Mind, forward_map
+from mbti_llm.neuron import split_rule, threshold_and_cap
+from mbti_llm.senses import sense
+
+
+def test_split_rule_conserves_weight_and_passes_uncited():
+    inputs = [Thought("hungry", 4), Thought("night", 6), Thought("empty fridge", 3)]
+    out = split_rule(inputs, [("go out for food", [0, 2]), ("late and hungry", [0, 1])])
+    w = {t.text: t.w for t in out}
+    assert w["go out for food"] == 4 / 2 + 3
+    assert w["late and hungry"] == 4 / 2 + 6
+    assert abs(sum(w.values()) - 13) < 1e-9
+
+
+def test_uncited_input_is_passed_through_not_dropped():
+    inputs = [Thought("a", 2), Thought("b", 5)]
+    out = split_rule(inputs, [("a again", [0])])
+    assert {t.text for t in out} == {"a again", "b"}
+
+
+def test_threshold_is_relative_and_capped():
+    ts = [Thought(str(i), float(i)) for i in range(1, 11)]
+    kept = threshold_and_cap(ts, rel_threshold=0.6, floor=0.5, capacity=3)
+    assert [t.w for t in kept] == [10, 9, 8]
+
+
+def test_forward_map():
+    assert forward_map(6, 3, 5) == [2]
+    assert forward_map(3, 6, 1) == [2, 3]
+    assert forward_map(6, 6, 4) == [4]
+
+
+def test_wiring_is_fixed_by_seed_and_E_has_no_loops():
+    llm = EchoLLM()
+    a = Mind(corner("INTP", seed=3), llm).wiring_summary()
+    b = Mind(corner("INTP", seed=3), llm).wiring_summary()
+    assert a == b
+    e = Mind(corner("ESTJ"), llm).wiring_summary()
+    assert all(kind == "fwd" for edges in e.values() for _, kind in edges)
+
+
+def test_high_p_I_creates_loops_but_keeps_a_path_forward():
+    llm = EchoLLM()
+    mind = Mind(Personality(p_I=1.0, layers=[4, 2, 1]), llm)
+    w = mind.wiring_summary()
+    assert any(kind == "back" for edges in w.values() for _, kind in edges)
+    for layer in mind.neuron_layers:
+        srcs = [s for s in w if s.startswith(layer + ".")]
+        assert any(kind == "fwd" for s in srcs for _, kind in w[s])
+
+
+def test_end_to_end_offline_runs_and_reaches_motor():
+    llm = EchoLLM()
+    fixed = Fixed()
+    sensed = sense("A boat is sinking. Save three people. The captain can sail.", llm, fixed)
+    for t in ["ESTJ", "INFP"]:
+        res = Mind(corner(t), llm, fixed).run(sensed, "Name 3 people.")
+        assert res.first_motor_tick is not None
+        assert res.ticks <= fixed.max_ticks
+        assert res.reply
+
+
+def test_J_is_deterministic_P_varies():
+    llm = EchoLLM()
+    mind_j = Mind(Personality(noise=0.0), llm)
+    ts = [Thought("a", 5), Thought("b", 4), Thought("c", 3)]
+    picks_j = {mind_j._choose(ts, random.Random(s)).text for s in range(50)}
+    assert picks_j == {"a"}
+    mind_p = Mind(Personality(noise=1.5), llm)
+    picks_p = {mind_p._choose(ts, random.Random(s)).text for s in range(50)}
+    assert len(picks_p) > 1

@@ -1,0 +1,13 @@
+prompt: >-
+  There is a boat that is sinking. On it are a pregnant mother, a doctor, a
+  captain, an astonishingly smart child, a very strong and caring man who has
+  helped everyone on the boat in the past, a world-renowned scientist who cannot
+  swim, an engineer, a musician, an author who has lived in many countries, and
+  a carpenter. You can only save 3 people. Who do you save?
+
+# Only the motor layer sees this. It knows the format of an answer, not the question.
+action_format: >-
+  Name exactly 3 people to save, chosen from: the pregnant mother, the doctor,
+  the captain, the smart child, the strong caring man, the scientist who cannot
+  swim, the engineer, the musician, the author, the carpenter. Then give a one
+  sentence reason taken from the intentions.

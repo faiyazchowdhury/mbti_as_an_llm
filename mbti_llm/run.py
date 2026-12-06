@@ -1,0 +1,85 @@
+"""Command-line runner.
+
+Examples:
+  python -m mbti_llm.run --task prompts/boat.yaml --types INTP ESFJ
+  python -m mbti_llm.run --task prompts/boat.yaml --types all --runs 3
+  python -m mbti_llm.run --task prompts/boat.yaml --config configs/intp.yaml
+  python -m mbti_llm.run --task prompts/boat.yaml --types INTP --llm echo   # offline smoke test
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import os
+import time
+from pathlib import Path
+
+import yaml
+
+from .config import Fixed, Personality, corner
+from .llm import EchoLLM, LlamaCppLLM
+from .network import Mind
+from .senses import sense
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-4b-it-Q4_K_M.gguf")
+ALL_TYPES = ["".join(t) for t in itertools.product("EI", "SN", "TF", "JP")]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", required=True, help="YAML with `prompt` and `action_format`")
+    ap.add_argument("--types", nargs="*", default=[], help="four-letter types, or 'all'")
+    ap.add_argument("--config", nargs="*", default=[], help="personality YAML files")
+    ap.add_argument("--runs", type=int, default=1, help="runs per personality (different noise seeds)")
+    ap.add_argument("--llm", default="gemma", choices=["gemma", "echo"])
+    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--out", default=str(ROOT / "runs"))
+    args = ap.parse_args()
+
+    task = yaml.safe_load(Path(args.task).read_text())
+    fixed = Fixed()
+    cache = ROOT / "cache"
+    if args.llm == "echo":
+        llm = EchoLLM(cache_path=None)
+    else:
+        llm = LlamaCppLLM(args.model, cache_path=cache / "llm.sqlite")
+
+    personalities = [Personality.load(Path(c)) for c in args.config]
+    types = ALL_TYPES if args.types == ["all"] else args.types
+    personalities += [corner(t) for t in types]
+    if not personalities:
+        ap.error("give --types or --config")
+
+    print(f"Senses: reading the prompt with {fixed.sensors} sensors...", flush=True)
+    sensed = sense(task["prompt"], llm, fixed, cache_dir=cache)
+    for i, s in enumerate(sensed):
+        print(f"  S.{i}: " + "; ".join(f"{t.text} ({t.w:g})" for t in s))
+
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    task_name = Path(args.task).stem
+    summary = []
+    for p in personalities:
+        mind = Mind(p, llm, fixed)
+        for r in range(args.runs):
+            out_dir = Path(args.out) / f"{stamp}_{task_name}" / f"{p.name}_run{r}"
+            t0 = time.time()
+            res = mind.run(sensed, task["action_format"], run_seed=r, out_dir=out_dir)
+            print(f"\n[{p.name} run {r}] {time.time() - t0:.0f}s, ticks={res.ticks}, "
+                  f"first action at tick {res.first_motor_tick}, calls={res.llm_calls} (+{res.cache_hits} cached)")
+            for it in res.intentions[:3]:
+                print(f"   intention: {it['text']}  (w={it['w']})")
+            print(f"   REPLY: {res.reply}")
+            summary.append({"personality": p.name, "run": r, "reply": res.reply,
+                            "ticks": res.ticks, "first_motor_tick": res.first_motor_tick,
+                            "llm_calls": res.llm_calls})
+    out = Path(args.out) / f"{stamp}_{task_name}" / "summary.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    print(f"\nWrote {out}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,236 @@
+"""The mind: neurons wired in a perception–action cycle.
+
+    senses → P0 → P1 → … → Pk-1 → CONSCIOUSNESS → A0 → … → Ak-1 → motor
+
+Perception widths come from `personality.layers` (N narrows them); the action
+path mirrors them. Every forward connection is drawn once from the wiring seed
+and, with probability p_I, redirected to a random earlier neuron (I).
+Consciousness is plain code: it adds P's noise and acts on the strongest thought.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .config import Fixed, Personality
+from .llm import LLM
+from .mind import MindFile, Thought, merge_same_text
+from .neuron import Neuron
+from .prompts import MOTOR_PROMPT, MOTOR_SCHEMA
+
+
+def forward_map(a: int, b: int, i: int) -> list[int]:
+    """Neuron i of a layer of width a connects to these neurons of the next layer (width b)."""
+    if a >= b:
+        return [i * b // a]
+    return list(range(i * b // a, (i + 1) * b // a))
+
+
+@dataclass
+class Edge:
+    target: str
+    back: bool = False   # True if redirected to an earlier neuron (a loop)
+
+
+@dataclass
+class RunResult:
+    personality: str
+    reply: str
+    intentions: list[dict]
+    ticks: int
+    first_motor_tick: int | None
+    llm_calls: int
+    cache_hits: int
+    llm_seconds: float
+    choices: list[dict] = field(default_factory=list)
+    wiring: dict = field(default_factory=dict)
+
+
+class Mind:
+    def __init__(self, personality: Personality, llm: LLM, fixed: Fixed | None = None):
+        self.p = personality
+        self.llm = llm
+        self.fixed = fixed or Fixed()
+        self.wiring_rng = random.Random(personality.seed)
+        k = len(personality.layers)
+        if k < 1:
+            raise ValueError("need at least one perception layer")
+
+        # Layer list in path order. C (consciousness) sits between the two paths.
+        self.layer_names = [f"P{i}" for i in range(k)] + ["C"] + [f"A{i}" for i in range(k)] + ["M"]
+        widths = list(personality.layers) + [1] + personality.action_layers + [1]
+        self.widths = dict(zip(self.layer_names, widths))
+        self.order = {name: idx for idx, name in enumerate(self.layer_names)}
+        self.neuron_layers = [n for n in self.layer_names if n not in ("C", "M")]
+
+        self.neurons: dict[str, Neuron] = {}
+        for layer in self.neuron_layers:
+            for i in range(self.widths[layer]):
+                name = f"{layer}.{i}"
+                self.neurons[name] = Neuron(name, llm, personality, self.fixed, random.Random())
+        self.edges: dict[str, list[Edge]] = self._wire()
+
+    # ---------------------------------------------------------------- wiring
+    def _forward_edges(self) -> dict[str, list[str]]:
+        fwd: dict[str, list[str]] = {}
+        names = self.layer_names
+        for idx, layer in enumerate(names[:-1]):
+            nxt = names[idx + 1]
+            a, b = self.widths[layer], self.widths[nxt]
+            for i in range(a):
+                src = "C" if layer == "C" else f"{layer}.{i}"
+                if nxt in ("C", "M"):
+                    fwd[src] = [nxt]
+                elif layer == "C":
+                    fwd[src] = [f"{nxt}.{j}" for j in range(b)]
+                else:
+                    fwd[src] = [f"{nxt}.{j}" for j in forward_map(a, b, i)]
+        return fwd
+
+    def _wire(self) -> dict[str, list[Edge]]:
+        rng = self.wiring_rng
+        edges: dict[str, list[Edge]] = {}
+        for src, targets in self._forward_edges().items():
+            layer = src.split(".")[0]
+            src_idx = self.order[layer]
+            # Earlier neuron layers this source could loop back to (never C, never M).
+            earlier = [l for l in self.neuron_layers if self.order[l] < src_idx]
+            out = []
+            for t in targets:
+                if layer != "C" and earlier and rng.random() < self.p.p_I:
+                    # Short loops are more likely than long ones.
+                    dists = [src_idx - self.order[l] for l in earlier]
+                    weights = [self.p.loop_bias ** (d - 1) for d in dists]
+                    back_layer = rng.choices(earlier, weights=weights)[0]
+                    j = rng.randrange(self.widths[back_layer])
+                    out.append(Edge(f"{back_layer}.{j}", back=True))
+                else:
+                    out.append(Edge(t))
+            edges[src] = out
+
+        # Every layer keeps at least one forward connection, so signals can still reach the world.
+        for layer in self.neuron_layers:
+            srcs = [s for s in edges if s.split(".")[0] == layer]
+            if srcs and all(e.back for s in srcs for e in edges[s]):
+                s = rng.choice(srcs)
+                fwd = self._forward_edges()[s]
+                edges[s][0] = Edge(fwd[0])
+        return edges
+
+    def wiring_summary(self) -> dict:
+        return {src: [(e.target, "back" if e.back else "fwd") for e in es] for src, es in self.edges.items()}
+
+    # ------------------------------------------------------------------- run
+    def run(self, sensor_thoughts: list[list[Thought]], action_format: str,
+            run_seed: int = 0, out_dir: Path | None = None) -> RunResult:
+        noise_rng = random.Random(run_seed * 7919 + self.p.seed)
+        for n in self.neurons.values():
+            n.rng = noise_rng
+            n.memory, n.inbox = [], []
+        calls0, hits0, secs0 = self.llm.calls, self.llm.cache_hits, self.llm.seconds
+        keep = 1.0 - self.p.decay
+        floor = self.fixed.weight_floor
+
+        def log(tick: int, name: str, thoughts: list[Thought]):
+            if out_dir is not None:
+                MindFile(tick, name, thoughts).save(out_dir / f"tick_{tick:02d}" / f"{name}.mind.json")
+
+        # Tick 0: the senses deliver to the first perception layer.
+        c_store: list[Thought] = []
+        m_store: list[Thought] = []
+        n_sensors = len(sensor_thoughts)
+        for s, thoughts in enumerate(sensor_thoughts):
+            log(0, f"S.{s}", thoughts)
+            for j in forward_map(n_sensors, self.widths["P0"], s):
+                self.neurons[f"P0.{j}"].inbox.extend(thoughts)
+
+        choices: list[dict] = []
+        first_motor_tick = None
+        tick = 0
+        for tick in range(1, self.fixed.max_ticks + 1):
+            pending: list[tuple[str, list[Thought], bool]] = []
+
+            for name, neuron in self.neurons.items():
+                if not neuron.inbox:
+                    continue
+                out = neuron.fire()
+                log(tick, name, out)
+                for e in self.edges[name]:
+                    pending.append((e.target, out, e.back))
+
+            # Deliver messages for next tick (each hop costs one tick of decay).
+            delivered_any = False
+            c_inbox: list[Thought] = []
+            for target, thoughts, back in pending:
+                moved = [Thought(t.text, t.w * keep, "self" if back else t.source)
+                         for t in thoughts if t.w * keep >= floor]
+                if not moved:
+                    continue
+                delivered_any = True
+                if target == "C":
+                    c_inbox.extend(moved)
+                elif target == "M":
+                    m_store = merge_same_text(m_store + moved)
+                    if first_motor_tick is None:
+                        first_motor_tick = tick
+                else:
+                    self.neurons[target].inbox.extend(moved)
+
+            # Consciousness: code only. Noise, then act on the strongest thought.
+            if c_inbox:
+                c_store = merge_same_text(c_store + c_inbox)
+                log(tick, "C", c_store)
+                choice = self._choose(c_store, noise_rng)
+                choices.append({"tick": tick, "thought": choice.text, "w": round(choice.w, 3),
+                                "candidates": len(c_store)})
+                c_store = [t for t in c_store if t.text != choice.text]
+                for e in self.edges["C"]:
+                    self.neurons[e.target].inbox.append(Thought(choice.text, choice.w, choice.source))
+                delivered_any = True
+
+            # Working memory decays everywhere.
+            for n in self.neurons.values():
+                n.decay()
+            c_store = [t.scaled(keep) for t in c_store if t.w * keep >= floor]
+            if m_store:
+                log(tick, "M", m_store)
+
+            if not delivered_any and not any(n.inbox for n in self.neurons.values()):
+                break
+
+        reply, intentions = self._motor(m_store, action_format)
+        result = RunResult(
+            personality=self.p.name, reply=reply, intentions=intentions, ticks=tick,
+            first_motor_tick=first_motor_tick,
+            llm_calls=self.llm.calls - calls0, cache_hits=self.llm.cache_hits - hits0,
+            llm_seconds=round(self.llm.seconds - secs0, 1), choices=choices,
+            wiring=self.wiring_summary(),
+        )
+        if out_dir is not None:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "personality.json").write_text(json.dumps(asdict(self.p), indent=2))
+            (out_dir / "result.json").write_text(json.dumps(asdict(result), indent=2, ensure_ascii=False))
+        return result
+
+    def _choose(self, thoughts: list[Thought], rng: random.Random) -> Thought:
+        """Act on the strongest thought after noise. With Gumbel noise this equals
+        sampling in proportion to w^(1/sigma), i.e. a softmax with temperature sigma."""
+        sigma = self.p.noise
+        def score(t: Thought) -> float:
+            g = -math.log(-math.log(max(rng.random(), 1e-12))) if sigma > 0 else 0.0
+            return math.log(t.w) + sigma * g
+        return max(thoughts, key=score)
+
+    def _motor(self, m_store: list[Thought], action_format: str) -> tuple[str, list[dict]]:
+        if not m_store:
+            return "(no action reached the world)", []
+        top = sorted(m_store, key=lambda t: t.w, reverse=True)[: self.fixed.capacity]
+        intentions = [{"text": t.text, "w": round(t.w, 3)} for t in top]
+        prompt = MOTOR_PROMPT.format(action_format=action_format,
+                                     intentions="\n".join(f"{i+1}. {t.text}" for i, t in enumerate(top)))
+        reply = self.llm.json_call(prompt, MOTOR_SCHEMA).get("reply", "")
+        return reply, intentions
