@@ -119,6 +119,38 @@ instead:
 If each "type" behaves as predicted, that's evidence for the framework. If it
 doesn't, that's evidence against it.
 
+## Running it
+
+```bash
+pip install -r requirements.txt
+# Gemma 3 4B (GGUF) from Hugging Face, about 2.5 GB:
+mkdir -p /home/user/models
+curl -L -o /home/user/models/gemma-3-4b-it-Q4_K_M.gguf \
+  https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf
+
+python -m pytest -q                                                   # offline tests
+python -m mbti_llm.run --task prompts/boat.yaml --types INTP --llm echo   # offline smoke test
+python -m mbti_llm.run --task prompts/boat.yaml --config configs/esfj.yaml configs/intp.yaml
+python -m mbti_llm.run --task prompts/boat.yaml --types all --runs 3
+```
+
+Set `MBTI_MODEL` to use a different GGUF file. Each run writes every neuron's
+`.mind` file per tick, plus `result.json`, to `runs/`. LLM calls are cached in
+`cache/`, so a repeated or shared input costs nothing.
+
+Code map:
+
+| File | What it is |
+|---|---|
+| `mbti_llm/prompts.py` | The three fixed prompts: neuron (shared by all), sensor, motor |
+| `mbti_llm/senses.py` | Prompt → one `.mind` file per sensor (receptive fields, salience) |
+| `mbti_llm/neuron.py` | One neuron: LLM call, split rule, noise, threshold, cap |
+| `mbti_llm/network.py` | Wiring (layers, random back-wiring), ticks, consciousness, motor |
+| `mbti_llm/config.py` | Personality dials, fixed settings, the 16 corner types |
+| `configs/` | Example personalities |
+| `prompts/` | Tasks: the prompt plus the answer format only the motor sees |
+
 ## Status
 
-Idea and design stage. No code yet.
+First implementation runs on CPU with Gemma 3 4B, at about 10 s per neuron
+call. Gemma 3 1B is too weak at the citation task.
