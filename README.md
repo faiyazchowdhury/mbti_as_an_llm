@@ -22,7 +22,7 @@ F or P.
 | **Introversion** | Recursion: output loops back in as input before acting | Recurrent circuits, default mode network, inner speech, efference copies | Recurrent nets, chain-of-thought, draft → critique → revise loops | **Extraversion**: input goes straight to output |
 | **Intuition** | Compression through a bottleneck: keep the pattern, drop the detail | Cortical abstraction | Information bottleneck, autoencoders, dimensionality reduction | **Sensing**: raw detail kept as it is |
 | **Feeling** | High threshold, sparsity: small signals are dropped, a few strong ones decide | Oxytocin recruiting inhibitory interneurons, which makes neurons adapt (saturate) faster | Sparse codes, top-k activations, L1, pruning | **Thinking**: low threshold, every small signal counts (dense) |
-| **Perceiving** | Exploration: sometimes act on something other than the strongest option | High *tonic* noradrenaline from the locus coeruleus (adaptive gain theory) | High sampling temperature, bandit exploration | **Judging**: always take the most likely option |
+| **Perceiving** | Exploration: noise on the signals, so sometimes a weaker option wins | High *tonic* noradrenaline from the locus coeruleus (adaptive gain theory) | High sampling temperature, noisy networks, bandit exploration | **Judging**: always take the most likely option |
 
 A fifth dial with no MBTI letter: **dopamine as decay rate**. Dopamine slows how
 fast a neuron "saturates", which lets a thought stay active longer (working
@@ -58,10 +58,22 @@ prompting.
 Level 1 (see the design doc for Levels 2 and 3) builds the wiring *around* an
 unmodified LLM:
 
-- **Neuron**: one LLM call (a "mind").
-- **Activation**: a `.mind` file, a list of thoughts, each with a weight.
+```
+prompt → [ SENSES ] → [ MIND: neurons, wiring, dials ] → [ MOTOR ] → reply / action
+           fixed           personality lives here          fixed
+```
+
+- **Senses** (eyes and ears) turn a normal prompt into `.mind` files and rate
+  each thought's salience. Same for every personality, run once per input.
+- **Neuron**: one LLM call (a "mind"). Every neuron has exactly the same prompt:
+  write the thoughts that follow from your inputs, and cite which inputs each
+  came from. The LLM never sees weights and never assigns them.
+- **Activation**: a `.mind` file, a list of thoughts, each with a weight. Code
+  computes the weights from the citations.
 - **Wiring**: the program's control flow, meaning which mind passes which
   thoughts to which.
+- **Motor** (mouth and hands) turns the final output into a reply or action.
+  Same for every personality.
 
 Minds are arranged in layers, with several minds per layer, in a
 perception–action cycle. Perception runs inward to
@@ -72,12 +84,12 @@ from a seed, like a connectome.
 
 ```
             PERCEPTION (inward)
-world ──► outer₁ ──► outer₂ ──► inner ──► CONSCIOUSNESS
-                       ▲          ▲              │
-                       │          └─── loop ─────┤
-                       └──── loop ──────┐        │
-                                        │        ▼
-world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄─────┘
+senses ──► outer₁ ──► outer₂ ──► inner ──► CONSCIOUSNESS
+                        ▲          ▲              │
+                        │          └─── loop ─────┤
+                        └──── loop ──────┐        │
+                                         │        ▼
+motor  ◄── outer₁ ◄── outer₂ ◄─────── inner ◄─────┘
             ACTION (outward)
 ```
 
@@ -86,7 +98,7 @@ world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 | I | `p_I`: the probability that a connection points back to a random earlier mind instead of forward |
 | N | How quickly layers narrow going inward (e.g. 8 → 4 → 2 minds vs. 8 → 8 → 8). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
 | F | The weight threshold on each connection |
-| P | The sampling temperature at consciousness |
+| P | Random noise added to thought weights, then the strongest thought wins. At consciousness only (the same as a sampling temperature), or everywhere. |
 | (dopamine) | Per-tick decay of thought weights |
 
 The traits are applied by **plain code**, not by asking the LLM to act a part.

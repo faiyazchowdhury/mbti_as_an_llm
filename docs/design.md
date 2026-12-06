@@ -11,16 +11,7 @@ that are still open. The README has the theory in short form.
 | 2. Runtime intervention | The activations of an open-weights model, edited while it runs | α inside the network for F (and maybe N) | Weeks, small open model (e.g. Gemma 2 2B), free Colab GPU |
 | 3. Built from scratch | The architecture of small transformers trained from scratch (bottleneck layer, looped/weight-shared layers, sparse activations) | True α: wiring before learning | Research project, one GPU. Too small to look like "personality", so it measures mechanisms instead |
 
-**Start with Level 1.** It's where the `.mind` file and the minds layout come in.
-
-### Level 1, the simplest version (single chain)
-
-| Trait | Wrapper |
-|---|---|
-| I | draft → critique → revise, n times. Only the last pass is shown. E = one pass. |
-| N | Compress the input to a hard budget (e.g. 30 tokens), then answer only from that summary. S answers from the raw input. |
-| P | High temperature, or sample several candidates and pick an unusual one. J: temperature ≈ 0. |
-| F | One call lists everything it notices with a 1–10 importance score. Code drops everything below θ, and only what passes reaches the deciding call. |
+**Start with Level 1.** Sections 2–7 describe it.
 
 ### Level 2 options for F
 
@@ -35,218 +26,388 @@ strengths. That's the bridge between Level 1 and Level 2.
 
 ### Model choice
 
-**Gemma** (open weights) for every mind. Reasons:
-- Google's Gemma Scope sparse autoencoders make the move to Level 2 possible on the same model.
-- It runs locally (e.g. through Ollama), with no rate limits and full control of temperature and seeds.
-- Free hosted APIs, such as Gemini AI Studio or Groq, are fine for prototyping, but at about 1,000 calls a day they're too limited for experiments.
+**Gemma** (open weights) for every LLM call. Reasons:
+- Google's Gemma Scope sparse autoencoders make the move to Level 2 possible on
+  the same model.
+- It runs locally (e.g. through Ollama), with no rate limits and full control of
+  temperature and seeds.
+- Free hosted APIs, such as Gemini AI Studio or Groq, are fine for prototyping,
+  but at about 1,000 calls a day they're too limited for experiments.
 
 The code should keep the model behind one swappable setting.
 
-## 2. The `.mind` file
+## 2. The pipeline
 
-Each mind (LLM node) has a `.mind` file holding its current thoughts, each
-with a weight. This makes signals between minds graded again, like real
-activations, instead of plain text.
+```
+prompt → [ SENSES ] → [ MIND: neurons, wiring, dials ] → [ MOTOR ] → reply / action
+           fixed           personality lives here          fixed
+```
+
+- **Senses** (eyes and ears) turn a normal prompt into `.mind` files.
+- **Mind** is the network of LLM neurons. All four traits and the decay dial
+  live here, and only here.
+- **Motor** (mouth and hands) turns the final `.mind` output into a normal reply
+  or an action the world understands.
+
+Senses and motor are identical for every personality. Otherwise an S mind and an
+N mind would literally see different worlds, and we couldn't separate
+perception from personality.
+
+## 3. The `.mind` file
+
+Each neuron's current thoughts, each with a weight. Weights make signals between
+neurons graded again, like real activations, instead of plain text.
 
 ```json
 {
   "tick": 12,
   "thoughts": [
-    {"text": "I am hungry",         "w": 4},
-    {"text": "It is night",         "w": 6},
-    {"text": "The fridge is empty", "w": 3}
+    {"id": 1, "text": "I am hungry",         "w": 4, "source": "world"},
+    {"id": 2, "text": "It is night",         "w": 6, "source": "world"},
+    {"id": 3, "text": "The fridge is empty", "w": 3, "source": "world"}
   ]
 }
 ```
 
-Fields proposed but not yet decided (see open questions):
+- `source`: `"world"` (came from the senses) or `"self"` (arrived through a
+  back-wired loop). Whether the neuron gets to see it is open (section 9).
+- `.mind` files are for code and for us, to inspect and debug. **The LLM never
+  sees files.** Code reads them, puts the thoughts in the prompt, reads the
+  JSON reply and writes the output file.
 
-- `source`: `"world"` or `"self"`. Tags looped-back (self-generated) thoughts.
-- Separate `salience` and `confidence` instead of a single `w`.
+## 4. The neuron
 
-### Trait operations on a `.mind` file
+### Inputs and outputs
 
-These are done by plain code, not the LLM:
+- **Inputs:** thoughts from all of the neuron's input connections, pooled into
+  one list. That includes its own thoughts from last tick, shrunk by decay,
+  which is its working memory.
+- **Output:** **one** list of thoughts, copied identically to every output
+  connection, like one spike going down every branch of an axon. The number of
+  outputs doesn't change what the LLM does.
 
-| Dial | Operation |
-|---|---|
-| F: threshold θ | Drop thoughts with `w < θ` before passing them on or deciding. High θ = F (sparse), low θ = T (dense). |
-| N: layer widths | Not an operation on one file: it's how many minds each layer has (see section 3). |
-| I: back-wiring probability p_I | Not an operation on one file: it's how often connections point back to earlier minds (see section 3). |
-| P: temperature T | Pick the thought to act on with `softmax(w / T)`. T → 0 always picks the heaviest (J). Higher T sometimes picks a weaker one (P). |
-| Dopamine: decay d | Each tick, `w *= (1 - d)` unless the thought is reinforced. Slow decay = longer working memory. |
+### The LLM's task: write the next thoughts and cite their sources
 
-## 3. Layout: perception–action cycle
+One task covers everything:
+- **Grouping:** several inputs that mean the same thing become one thought.
+- **Inference:** different inputs combine into a new conclusion.
+- **Pass-through:** one input is kept as is.
 
-Minds sit in two pathways that meet at consciousness:
+```json
+[
+  {"text": "Late, hungry, nothing at home", "from": [1, 2, 3]},
+  {"text": "Need to go out for food",       "from": [1, 3]},
+  {"text": "Phone almost dead",             "from": [5]}
+]
+```
 
-- **Perception (inward):** world → outer₁ → outer₂ → … → inner → consciousness
-- **Action (outward):** consciousness → inner → … → outer₂ → outer₁ → world
+The same task does different things depending on position, without a different
+prompt. On the perception path, inputs merge, so lists tend to **shrink**. On the
+action path, an intention breaks into concrete steps, so lists tend to **grow**.
 
-Recursion (I) is **not** one LLM talking to itself. It's connections that point
-back to an *earlier* mind anywhere along the whole path. See "I is random back-wiring" below.
+### Weights are set by code, never by the LLM
+
+The LLM decides *what follows from what*. Code decides *how much it matters*.
+
+**Split rule:** if an input is cited by k outputs, each gets `w / k` from it. An
+output's weight is the sum of what it gets from each input it cites.
+
+- Total weight is conserved: a neuron can't create more "energy" than it
+  received.
+- The LLM can't inflate a thought by citing it many times.
+- N's summing then rewards only real agreement between inputs.
+
+### One shared prompt for every neuron
+
+Every neuron gets **exactly the same prompt**, like neurons of one type sharing
+the same genes. If prompts differed by position or personality, the personality
+could come from the prompts (a γ mask) rather than the wiring.
+
+The prompt is designed to:
+- frame the neuron as **thoughts, not messages**. "You are an LLM talking to other
+  LLMs" would invite role-play: greetings, explanations, politeness;
+- tell it **nothing** about MBTI, its dials, its position, or how big the network
+  is;
+- **hide the weights** (start this way), so it reasons about meaning and leaves
+  importance to the code;
+- **forbid filtering:** every input must be cited at least once, because dropping
+  is F's job, done in code.
+
+Draft:
+
+```
+You are one small part of a larger mind. You receive thoughts and produce
+the thoughts that follow from them.
+
+Rules:
+- Each output thought is one short line.
+- Each output lists which input thoughts it comes from.
+- Merge inputs that mean the same thing into one thought.
+- Combine inputs into a conclusion when one follows.
+- Keep an input as-is when nothing combines with it.
+- Every input must be used by at least one output.
+- Do not add anything that does not follow from the inputs.
+
+Reply only with JSON: [{"text": "...", "from": [ids]}]
+
+Inputs:
+1. I am hungry
+2. It is night
+3. The fridge is empty
+```
+
+### What one neuron does each tick
+
+1. **Collect:** pool thoughts from all inputs, plus its own decayed thoughts
+   from last tick.
+2. **Think (LLM):** write output thoughts with citations.
+3. **Weigh (code):** apply the split rule.
+4. **Noise (code):** only if P's noise is set to "everywhere" (section 6).
+5. **Threshold (code):** drop thoughts below θ (F).
+6. **Cap (code):** keep the top `capacity` thoughts.
+7. **Send:** copy the list to every output connection.
+
+### Consciousness
+
+Consciousness is **not** an LLM call. Code adds P's noise to the surviving
+thoughts, picks the strongest, and sends it down the action path as the
+intention.
+
+## 5. Senses and motor
+
+### Senses (the perception layer)
+
+A group of sensor cells that turn a normal prompt into `.mind` files, with
+`source: "world"`. They're a different cell type from neurons, like
+photoreceptors versus cortex. So:
+
+- They have **their own prompt**, the one exception to "same prompt
+  everywhere", but it's still identical across personalities.
+- Their **width is fixed**: the number of sensors is the same for every config.
+  N's narrowing starts after them.
+- **Run once per input, then reused.** The senses don't depend on personality,
+  so each prompt is converted once and the same `.mind` files go to all 16
+  configs. Every type sees *exactly* the same input, and it saves calls.
+- **Weights are born here.** Sensors are the only place the LLM assigns
+  weights: it rates each thought's salience (e.g. 1–10) with a fixed rubric.
+  Without real loudness, F would collapse into a simple agreement count. The
+  LLM's own bias in these ratings is still there, but it's identical for every
+  personality, because the output is reused.
+
+**Receptive fields** (how the input is split among sensors):
+
+| Approach | How | Upside | Risk |
+|---|---|---|---|
+| By position | Each sensor reads an overlapping slice of the text, like retina regions | Overlaps make two sensors notice the same thing, which gives N something to agree on | Short prompts give each sensor almost nothing |
+| By aspect | Each sensor reads everything but extracts one kind of thing (facts, people, numbers, requests, time and place…) | Works for short prompts | We choose the aspects. A "feelings" aspect could quietly feed F. |
+
+**Default:** by position with overlap, falling back to a fixed set of neutral
+aspects for short inputs.
+
+### Motor
+
+The mirror of the senses. It turns the action path's final output into a normal
+reply or a task action (e.g. `pull arm 3`). It has its own prompt, is fixed
+across personalities, and is the only part that knows the world's action
+format. The mind's neurons never need to.
+
+## 6. Layout and dials
+
+Neurons sit in two pathways that meet at consciousness, each layer with several
+neurons in parallel:
+
+- **Perception (inward):** senses → outer₁ → outer₂ → … → inner → consciousness
+- **Action (outward):** consciousness → inner → … → outer₂ → outer₁ → motor
 
 ```
             PERCEPTION (inward)
-world ──► outer₁ ──► outer₂ ──► inner ──► CONSCIOUSNESS
-                       ▲          ▲              │
-                       │          └─── loop ─────┤
-                       └──── loop ──────┐        │
-                                        │        ▼
-world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄─────┘
+senses ──► outer₁ ──► outer₂ ──► inner ──► CONSCIOUSNESS
+                        ▲          ▲              │
+                        │          └─── loop ─────┤
+                        └──── loop ──────┐        │
+                                         │        ▼
+motor  ◄── outer₁ ◄── outer₂ ◄─────── inner ◄─────┘
             ACTION (outward)
 ```
 
-The diagram shows one mind per layer for readability. Each layer actually has
-several minds in parallel, each seeing a different slice of the input.
+(One neuron per layer is drawn here for readability.)
 
-### I is random back-wiring (recursion)
+### I: random back-wiring (recursion)
 
-The whole path (outer perception minds → … → consciousness → … → outer action
-minds) is ordered from earliest to latest. Each mind's outgoing connection
-normally goes to the next mind forward. **With probability `p_I`, it instead
-points to a randomly chosen earlier mind.** That's the I dial.
+The whole path (outer perception → … → consciousness → … → outer action) is
+ordered from earliest to latest. Each connection normally goes to the next
+neuron forward. **With probability `p_I`, it instead points to a randomly
+chosen earlier neuron.**
 
-- **E (`p_I ≈ 0`):** almost everything flows forward, so input goes straight
-  through to output.
+- **E (`p_I ≈ 0`):** almost everything flows forward.
 - **I (`p_I` high):** many connections loop back. Some land near (a small
   rethink), some land far (a rehearsed action becomes new perceptual input).
 
-One rule covers every kind of loop:
+Recursion is **not** one LLM talking to itself. One rule covers every kind of
+loop:
 - **action → perception:** inner speech, rehearsal, an efference copy;
 - **perception → earlier perception:** top-down feedback, where what you think
   shapes what you notice (close to Jung's "subjective factor");
 - **action → earlier action:** revising a plan before it reaches the world.
 
-This is close to "small-world" rewiring in network science: start from an
+This resembles "small-world" rewiring in network science: start from an
 orderly chain and rewire some edges at random.
-
-Defaults (all could become dials later):
 
 | Choice | Default | Why |
 |---|---|---|
-| When the randomness happens | **Once, at build time**, from a seed. The wiring stays fixed after that. | It's a connectome, truly α. Different seeds give different individuals of the same type. It also keeps I separate from P, the per-decision randomness. |
+| When the randomness happens | **Once, at build time**, from a seed. The wiring stays fixed after that. | It's a connectome, truly α. Different seeds give different individuals of the same type. It keeps I separate from P, which is per-tick randomness. |
 | Redirect or copy | **Redirect**: a back-wired connection goes back *instead of* forward | A high-I mind is visibly slower to act, as the theory predicts |
-| Which earlier mind | **Biased toward nearby minds**: short loops common, long loops rare | More brain-like |
+| Which earlier neuron | **Biased toward nearby neurons**: short loops common, long loops rare | More brain-like |
 | Stopping | Decay and the F threshold make loops fade out. A **hard cap** on ticks per action is a safety limit. | No infinite loops |
 
-The number of separate kinds of loops could later be split into separate dials
-(e.g. top-down "expectation strength" vs. rehearsal). If they behave the same,
-keep one dial. If they differ, MBTI's I may be blending two mechanisms.
+The different kinds of loops could later become separate dials (e.g.
+top-down "expectation strength" vs. rehearsal). If they behave the same, keep
+one dial. If they differ, MBTI's I may be blending two mechanisms.
 
-### N is the narrowing of layers (compression)
+### N: narrowing of layers (compression)
 
 N is how quickly layers get narrower going inward, like an autoencoder
 bottleneck:
 
 ```
-S:  8 minds → 8 minds → 8 minds → consciousness
-N:  8 minds → 4 minds → 2 minds → consciousness
+S:  8 neurons → 8 neurons → 8 neurons → consciousness
+N:  8 neurons → 4 neurons → 2 neurons → consciousness
 ```
 
-Every mind has the **same fixed capacity** (maximum number of thoughts), so fewer
-minds means fewer thought slots in the layer. That is what forces compression.
+Every neuron has the **same fixed capacity** (maximum number of thoughts), so
+fewer neurons means fewer thought slots per layer. That forces compression.
+The action path mirrors it: with N, it widens 2 → 4 → 8.
 
-When layers narrow, each mind gets thoughts from several sources (fan-in). It
-merges thoughts that mean the same thing and **adds their weights**, like a
-neuron adding up its inputs. A thought many sources share ("it's late") ends up
-heavier than one only a single source noticed ("smell of pizza"). So in a
-narrow (N) network, what reaches consciousness is what many parts of the input
-have in common: the pattern, not the detail. In a wide (S) network, each mind
-has a single source, nothing gets merged, and raw detail reaches consciousness.
+Narrowing creates fan-in: each neuron gets thoughts from several sources. The
+LLM merges the ones that mean the same thing, and code adds their weights. A
+thought many sources share ("it's late") ends up heavier than one only a single
+source noticed ("smell of pizza"). In a narrow (N) network, what reaches
+consciousness is what many parts of the input have in common: the pattern,
+not the detail. In a wide (S) network, each neuron has a single source, nothing
+merges, and raw detail gets through.
 
 N and F stay independent. F asks whether a thought is loud. N, through fan-in
 and limited slots, favors thoughts many sources share. A single very loud
 thought can pass F but still lose its slot to heavily summed shared thoughts.
 
-### What one mind does each tick
+### F: threshold (sparsity)
 
-1. Collect thoughts from all its input minds.
-2. **Group** (LLM): the mind's LLM call says which incoming thoughts mean the
-   same thing and gives each group a short label. It returns only the
-   grouping, not weights.
-3. **Sum** (code): each group's weight is the sum of its members' weights.
-4. **Threshold** (code): drop groups below θ (F).
-5. **Cap** (code): keep the top `capacity` groups.
-6. Pass them to the next mind(s).
+Drop thoughts with `w < θ` before they are passed on. High θ: a few loud
+thoughts decide (F, sparse). Low θ: everything counts (T, dense).
 
-The LLM decides what counts as "the same". Code does all the weighting, so the
-trait comes from the wiring, not from the LLM's judgment of importance.
+### P: noise on the signals (exploration)
 
-Where each dial lives:
+P adds random noise to thought weights. The mind always acts on its strongest
+thought, so the randomness is in the signals, not in a separate choice step.
 
-| Dial | Location |
-|---|---|
-| I | `p_I`: probability a connection points back to a random earlier mind (fixed at build time) |
-| N | Layer widths going inward. N: e.g. 8 → 4 → 2. S: e.g. 8 → 8 → 8. |
-| F | Threshold θ on each connection |
-| P | Temperature T at consciousness |
-| Decay | Per mind, or global |
-| (fixed) | Capacity per mind, the same for every mind |
+- **Multiplicative noise:** `w × exp(σ · ε)`, so noise stays in proportion
+  whatever the weight's scale. σ is the P dial. σ = 0 is J.
+- **At consciousness** with Gumbel-distributed ε, "noise then pick the
+  strongest" is mathematically the same as sampling in proportion to `w^(1/σ)`.
+  That's a softmax with temperature σ.
 
-## 4. A personality is a config
+Where the noise goes is a setting:
 
-One set of dials gives one type. Rough sketch:
+| Location | Effect | When to use |
+|---|---|---|
+| **Consciousness only** (default) | Clean, independent of the other dials, same as temperature | First experiments, to measure P alone |
+| **Everywhere** | More brain-like: noradrenaline acts broadly. P then changes *what is noticed*, not just what is done. Noise can lift weak thoughts over F's threshold (stochastic resonance). | Later, to test the interactions as predictions |
+
+Known interactions with noise everywhere:
+- **N cancels it:** summing many inputs averages the noise out. Prediction: an
+  NP explores less than an SP with the same σ.
+- **I amplifies it:** noise builds up on every pass around a loop.
+- **Too much noise looks like misperceiving**, not openness. Keep σ small enough
+  to reshuffle priorities without corrupting content.
+
+### Decay (the dopamine dial)
+
+Each tick, a neuron's own previous thoughts come back as input with
+`w × (1 − d)`. Slow decay means thoughts stay active longer (working memory)
+and loops run longer.
+
+### Summary
+
+| Dial | Where | Value for the active trait | Value for its opposite |
+|---|---|---|---|
+| I | `p_I`, back-wiring probability, fixed at build time | High | ≈ 0 (E) |
+| N | Layer widths going inward | Narrowing, e.g. 8 → 4 → 2 | Constant, e.g. 8 → 8 → 8 (S) |
+| F | Threshold θ on each connection | High | Low (T) |
+| P | Noise scale σ, at consciousness by default | High | 0 (J) |
+| Decay | Per neuron or global | (no letter) | |
+| Fixed | Capacity per neuron, sensor count, all prompts | | |
+
+## 7. A personality is a config
 
 ```yaml
 # INTP-ish
-p_I: 0.4            # I (seed sets the actual wiring)
-layers: [8, 4, 2]   # N (minds per layer)
+seed: 1             # wiring draw
+p_I: 0.4            # I
+layers: [8, 4, 2]   # N (neurons per layer)
 threshold: 1        # T (low)
-temperature: 1.2    # P
+noise: 1.2          # P
+noise_at: consciousness
 decay: 0.05
 ```
 
 ```yaml
 # ESFJ-ish
+seed: 1
 p_I: 0.0            # E
 layers: [8, 8, 8]   # S
 threshold: 7        # F (high)
-temperature: 0.0    # J
+noise: 0.0          # J
+noise_at: consciousness
 decay: 0.3
 ```
 
 The traits are continuous dials, not binary letters. The 16 types are just
 corners of the space.
 
-## 5. Evaluation
+## 8. Evaluation
 
 Avoid personality questionnaires, which measure the persona being played. Use
 tasks where the theory makes a prediction:
 
 | Dial | Task | Prediction |
 |---|---|---|
-| P | Multi-armed bandit | Higher T → more exploration, more regret early, may find the better arm |
+| P | Multi-armed bandit | Higher σ → more exploration, more regret early, may find the better arm |
 | F | Inputs with small contradictory details | High θ ignores them; low θ catches them |
 | I | Tasks with checkable errors | Higher `p_I` → more self-correction, higher latency. Different seeds of the same type should vary, but less than different types do. |
 | N | Detail recall vs. abstraction/generalization | Narrower layers → better abstraction, worse literal recall |
 | Decay | Multi-step tasks needing earlier facts | Slow decay → better retention |
+| P × N | Bandit with noise everywhere | NP explores less than SP at the same σ |
 
 Also track the cost of each config: latency, number of LLM calls, tokens.
 
-## 6. Open questions
+## 9. Open questions
 
-1. **Salience vs. confidence.** Should `w` mean how loud a thought is, how sure
+**Blocking the first build:**
+1. **Hardware.** Where Gemma runs (local machine with what GPU/RAM, or Colab),
+   and so which size.
+2. **First task.** Proposed: a multi-armed bandit, which tests P directly.
+
+**Can wait:**
+3. **Salience vs. confidence.** Should `w` mean how loud a thought is, how sure
    it is, or both? "There might be a tiger" is low confidence but very loud.
-   Leaning: keep them separate, and have the F threshold act on salience.
-2. **Self-tagging.** Should looped-back thoughts carry `source: "self"`? Real
-   brains tag them, and when the tag fails, people can hear their own inner
-   speech as an outside voice. Trust in each source could be another dial.
-3. **How many minds** per layer, how the input is split among the outer minds,
-   and what each mind's prompt is.
-4. **How loosely the LLM groups thoughts.** Grouping is done by the LLM, so
-   loose grouping means more abstraction. Keep its instructions fixed across
-   configs so that this doesn't become a hidden N dial.
-5. **Initial weights.** Where outer minds get their first weights from the
-   world. Everything after that is summed by code, but the starting weights
-   come from an LLM, which has its own built-in personality underneath. How
-   much does that leak through?
-6. **Which Gemma size**, and where it runs (local through Ollama, or a Colab GPU).
-7. **Two Feeling models** came up in the conversation: a high threshold, and
-   weighting others' states (`V_total = V(self) + α·V(other)`). They predict
-   different things. The threshold version was chosen as the main one.
+   Leaning: keep them separate, and have F act on salience.
+4. **Showing `source` to neurons.** Should a neuron know a thought is
+   self-generated? Real brains tag this, and when tagging fails, inner speech
+   can be heard as an outside voice. Trust in each source could be a dial.
+5. **Showing weights to neurons.** Starting hidden. Showing order without
+   numbers is a middle option.
+6. **Salience rubric** for the sensors, and how much the LLM's own bias shows in it.
+7. **How loosely the LLM groups thoughts.** Loose grouping means more
+   abstraction. The prompt is fixed across configs, so this is not a hidden N
+   dial, but it does set the baseline.
+8. **Sensor count and overlap,** and the list of neutral aspects for short
+   inputs.
+9. **Noise distribution** away from consciousness (Gumbel vs. Gaussian).
+10. **Two Feeling models** came up in the conversation: a high threshold, and
+    weighting others' states (`V_total = V(self) + α·V(other)`). They predict
+    different things. The threshold version was chosen as the main one.
 
-## 7. Caveats carried over from the conversation
+## 10. Caveats carried over from the conversation
 
 The early Gemini answers overstated several things:
 
