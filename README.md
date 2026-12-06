@@ -1,0 +1,110 @@
+# MBTI as an LLM
+
+A hypothesis, and a plan to test it: the four MBTI preferences aren't four
+separate personality traits. They're four ways of wiring an information-processing
+network. Build an AI system with each kind of wiring and the matching
+"personality" should emerge from it, without being prompted in.
+
+This is framed as a hypothesis to test, not a settled result.
+
+- Full design notes for building it: [`docs/design.md`](docs/design.md)
+- The original conversation the idea came from: [`docs/conversation.md`](docs/conversation.md)
+
+## The core idea
+
+Four traits are **active mechanisms**. Their opposites aren't mechanisms at all.
+They're just what a network does when the mechanism is missing. A plain
+feed-forward network is ESTJ by default. You have to add structure to get I, N,
+F or P.
+
+| Active trait | Mechanism | Brain analogue | ML analogue | The default (its absence) |
+|---|---|---|---|---|
+| **Introversion** | Recursion: output loops back in as input before acting | Recurrent circuits, default mode network, inner speech, efference copies | Recurrent nets, chain-of-thought, draft → critique → revise loops | **Extraversion**: input goes straight to output |
+| **Intuition** | Compression through a bottleneck: keep the pattern, drop the detail | Cortical abstraction | Information bottleneck, autoencoders, dimensionality reduction | **Sensing**: raw detail kept as it is |
+| **Feeling** | High threshold, sparsity: small signals are dropped, a few strong ones decide | Oxytocin recruiting inhibitory interneurons, which makes neurons adapt (saturate) faster | Sparse codes, top-k activations, L1, pruning | **Thinking**: low threshold, every small signal counts (dense) |
+| **Perceiving** | Exploration: sometimes act on something other than the strongest option | Phasic noradrenaline from the locus coeruleus | High sampling temperature, bandit exploration | **Judging**: always take the most likely option |
+
+A fifth dial with no MBTI letter: **dopamine as decay rate**. Dopamine slows how
+fast a neuron "saturates", which lets a thought stay active longer (working
+memory). So oxytocin sets the **threshold** and dopamine sets the **decay**:
+two separate dials.
+
+Examples of what the theory predicts:
+
+- **INTP**: loops, compresses, keeps every small signal, explores. Slow, heavy
+  compute, but it can produce deep insight.
+- **ESFJ**: one pass, raw input, high threshold, greedy choice. Near-zero
+  latency, always ready to respond.
+
+## Three ways to get a behavior (α, α′, γ)
+
+A system can show a behavior Ω in three different ways, and they aren't the
+same thing:
+
+| | What it is | Human analogy | AI analogy |
+|---|---|---|---|
+| **α** (wired) | The structure produces Ω. It can't do otherwise. | A natural extravert | Architecture, inductive bias |
+| **α′** (rewired) | Wired as β, trained until it rewired itself into α′, which behaves like α but isn't identical | An introvert who genuinely learned extraversion over years | Fine-tuning, RLHF, weight updates |
+| **γ** (masked) | Still thinks as γ, translates to a fake Ω at the very end. It drops the mask when the pressure goes. | An introvert faking extraversion at a party | System prompts, shallow alignment |
+
+Proposed developmental timeline in humans: ages 0–3 set the wiring (α), 4–15
+train by feedback (α′), 16+ is masking (γ).
+
+This project cares about **α**: personality that comes from wiring, not from
+prompting.
+
+## The build: a mind made of LLM calls
+
+Level 1 (see the design doc for Levels 2 and 3) builds the wiring *around* an
+unmodified LLM:
+
+- **Neuron**: one LLM call (a "mind").
+- **Activation**: a `.mind` file, a list of thoughts, each with a weight.
+- **Wiring**: the program's control flow, meaning which mind passes which
+  thoughts to which.
+
+Minds are arranged in a perception–action cycle. Perception runs inward to
+consciousness, and action runs outward to the world. Introversion is
+**loop-back connections** from the action path into the perception path, often
+to *earlier* minds, not the same one.
+
+```
+            PERCEPTION (inward)
+world ──► outer₁ ──► outer₂ ──► inner ──► CONSCIOUSNESS
+                       ▲          ▲              │
+                       │          └─── loop ─────┤
+                       └──── loop ──────┐        │
+                                        │        ▼
+world ◄── outer₁ ◄── outer₂ ◄─────── inner ◄─────┘
+            ACTION (outward)
+```
+
+| Trait | Where it lives in this layout |
+|---|---|
+| I | Number and strength of loop-back connections from the action path to the perception path |
+| N | How fast `.mind` files shrink going inward (e.g. 50 → 10 → 3 thoughts) |
+| F | The weight threshold on each connection |
+| P | The sampling temperature at consciousness |
+| (dopamine) | Per-tick decay of thought weights |
+
+The traits are applied by **plain code**, not by asking the LLM to act a part.
+That's what makes them wiring (α) rather than a mask (γ).
+
+## Measuring it
+
+Giving the system an MBTI questionnaire would mostly measure the persona it's
+playing. Use behavioral tasks where the theory makes specific predictions
+instead:
+
+- P systems explore more on multi-armed bandit tasks.
+- F systems ignore small contradictory details. T systems catch them.
+- I systems fix more of their own errors but answer more slowly.
+- N systems generalize and abstract better but lose literal detail. S systems
+  recall details better.
+
+If each "type" behaves as predicted, that's evidence for the framework. If it
+doesn't, that's evidence against it.
+
+## Status
+
+Idea and design stage. No code yet.
