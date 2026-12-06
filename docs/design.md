@@ -33,6 +33,15 @@ that are still open. The README has the theory in short form.
 An SAE's output is close to a `.mind` file already: named concepts with
 strengths. That's the bridge between Level 1 and Level 2.
 
+### Model choice
+
+**Gemma** (open weights) for every mind. Reasons:
+- Google's Gemma Scope sparse autoencoders make the move to Level 2 possible on the same model.
+- It runs locally (e.g. through Ollama), with no rate limits and full control of temperature and seeds.
+- Free hosted APIs, such as Gemini AI Studio or Groq, are fine for prototyping, but at about 1,000 calls a day they're too limited for experiments.
+
+The code should keep the model behind one swappable setting.
+
 ## 2. The `.mind` file
 
 Each mind (LLM node) has a `.mind` file holding its current thoughts, each
@@ -200,7 +209,7 @@ Also track the cost of each config: latency, number of LLM calls, tokens.
    world. Everything after that is summed by code, but the starting weights
    come from an LLM, which has its own built-in personality underneath. How
    much does that leak through?
-6. **Which LLM** for Level 1, and a small, cheap one for many calls per tick.
+6. **Which Gemma size**, and where it runs (local through Ollama, or a Colab GPU).
 7. **Two Feeling models** came up in the conversation: a high threshold, and
    weighting others' states (`V_total = V(self) + α·V(other)`). They predict
    different things. The threshold version was chosen as the main one.
