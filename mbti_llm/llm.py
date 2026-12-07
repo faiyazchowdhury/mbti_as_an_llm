@@ -1,8 +1,9 @@
 """LLM backends.
 
-Every call goes through `LLM.json_call(prompt, schema)`, which returns parsed
-JSON. Neurons run at temperature 0 so they are deterministic; all randomness in
-the system comes from the personality dials (P's noise, I's wiring seed).
+Every call goes through `LLM.json_call(prompt, schema, temperature, seed)`,
+which returns parsed JSON. At P = 0 neurons run at temperature 0 and are
+deterministic; all randomness comes from the personality dials (P's
+noradrenaline, I's wiring seed), with seeds so runs can be repeated.
 
 Calls are cached on disk keyed by (model, prompt, schema), so identical inputs
 across personality configs are computed only once.
@@ -32,12 +33,13 @@ class LLM:
             self._db = sqlite3.connect(str(cache_path), check_same_thread=False)
             self._db.execute("CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, v TEXT)")
 
-    def _key(self, prompt: str, schema: dict) -> str:
-        raw = json.dumps([self.name, prompt, schema], sort_keys=True)
+    def _key(self, prompt: str, schema: dict, temperature: float, seed: int) -> str:
+        sample = [round(temperature, 4), seed] if temperature > 0 else []
+        raw = json.dumps([self.name, prompt, schema, *sample], sort_keys=True)
         return hashlib.sha256(raw.encode()).hexdigest()
 
-    def json_call(self, prompt: str, schema: dict) -> dict:
-        key = self._key(prompt, schema)
+    def json_call(self, prompt: str, schema: dict, temperature: float = 0.0, seed: int = 0) -> dict:
+        key = self._key(prompt, schema, temperature, seed)
         if self._db is not None:
             with self._lock:
                 row = self._db.execute("SELECT v FROM cache WHERE k=?", (key,)).fetchone()
@@ -45,7 +47,7 @@ class LLM:
                 self.cache_hits += 1
                 return json.loads(row[0])
         start = time.time()
-        result = self._generate(prompt, schema)
+        result = self._generate(prompt, schema, temperature, seed)
         self.seconds += time.time() - start
         self.calls += 1
         if self._db is not None:
@@ -54,7 +56,7 @@ class LLM:
                 self._db.commit()
         return result
 
-    def _generate(self, prompt: str, schema: dict) -> dict:
+    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
         raise NotImplementedError
 
 
@@ -71,11 +73,12 @@ class LlamaCppLLM(LLM):
         self.model = Llama(model_path=model_path, n_ctx=n_ctx, n_threads=n_threads,
                            seed=0, verbose=False)
 
-    def _generate(self, prompt: str, schema: dict) -> dict:
+    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
         out = self.model.create_chat_completion(
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object", "schema": schema},
-            temperature=0.0,
+            temperature=temperature,
+            seed=seed,
             max_tokens=self.max_tokens,
         )
         text = out["choices"][0]["message"]["content"]
@@ -91,7 +94,7 @@ class EchoLLM(LLM):
 
     name = "echo"
 
-    def _generate(self, prompt: str, schema: dict) -> dict:
+    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
         props = schema.get("properties", {})
         tail = prompt.rsplit("Inputs:", 1)[-1] if "Inputs:" in prompt else prompt.rsplit("strongest first:", 1)[-1]
         lines = [l for l in tail.splitlines() if l[:1].isdigit() and ". " in l]

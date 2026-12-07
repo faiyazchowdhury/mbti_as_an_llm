@@ -12,7 +12,8 @@ Rules:
 - Each output thought is one idea, in one short line.
 - Different people, objects or facts stay separate thoughts, even when related.
 - Merge only inputs that say the same thing in different words.
-- You may go beyond the inputs: implications, consequences, possibilities, new ideas.
+- You may go beyond the inputs: what happens next, what this leads to, why it matters later.
+- Do not comment on the thinking itself (such as how hard or complex a decision is).
 - Never change the facts in the inputs.
 - Each output lists which input thoughts it comes from, by number.
 - Every input must be used by at least one output.

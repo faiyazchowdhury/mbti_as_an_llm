@@ -292,7 +292,10 @@ N:  8 neurons → 4 neurons → 2 neurons → consciousness
 
 Every neuron has the **same fixed capacity** (maximum number of thoughts), so
 fewer neurons means fewer thought slots per layer. That forces compression.
-The action path mirrors it: with N, it widens 2 → 4 → 8.
+(The design had the action path mirror this. To keep CPU runs fast, the action
+path is currently one small fixed layer, `Fixed.action_layers = [2]`, the same
+for every personality. In the second run, 102 of ESFJ's 126 neuron calls were
+on the action path.)
 
 Narrowing creates fan-in: each neuron gets thoughts from several sources. The
 LLM merges the ones that mean the same thing, and code adds their weights. A
@@ -311,13 +314,36 @@ thought can pass F but still lose its slot to heavily summed shared thoughts.
 Drop thoughts with `w < θ` before they are passed on. High θ: a few loud
 thoughts decide (F, sparse). Low θ: everything counts (T, dense).
 
-### P: noise on the signals (exploration)
+### P: exploration, through two chemicals
 
-P adds random noise to thought weights. The mind always acts on its strongest
-thought, so the randomness is in the signals, not in a separate choice step.
+The brain seems to explore in two ways, on different systems:
+
+| | Random exploration | Directed exploration |
+|---|---|---|
+| What it does | Sometimes act on something other than the best option | Deliberately favor the unfamiliar |
+| Chemical | **Noradrenaline** (locus coeruleus, high tonic level; adaptive gain theory) | **Dopamine** (dopamine neurons respond to novelty; the RL "novelty bonus") |
+| In this system | Noise on weights at consciousness, and the sampling temperature of each neuron's LLM | One central **novelty detector** (like the hippocampus) boosts thoughts unlike anything the mind has had before |
+
+MBTI's P may blend the two. For now **one P dial (0 to 1) drives both**, each
+with its own constant in `Fixed`:
+
+| Mechanism | Formula | Constant |
+|---|---|---|
+| Noradrenaline: noise at consciousness | σ = `ne_noise_per_P` × P | 1.0 |
+| Noradrenaline: neuron sampling temperature | T = `ne_temperature_per_P` × P | 0.8 |
+| Dopamine: novelty bonus | `w × exp(β × novelty)`, β = `novelty_per_P` × P | 2.0 |
+
+Novelty = 1 − the closest word overlap with anything the mind has had so far,
+including the senses' observations. A thought that restates the input gets
+almost no bonus. A forward leap ("survivors could rebuild a community") gets a
+large one. Thoughts produced in the same tick are judged against the same
+memory. Later the two mechanisms can get separate dials. If they behave
+differently, that's evidence MBTI's P blends two mechanisms.
+
+**Weight noise details:**
 
 - **Multiplicative noise:** `w × exp(σ · ε)`, so noise stays in proportion
-  whatever the weight's scale. σ is the P dial. σ = 0 is J.
+  whatever the weight's scale. σ = 0 is J.
 - **At consciousness** with Gumbel-distributed ε, "noise then pick the
   strongest" is mathematically the same as sampling in proportion to `w^(1/σ)`.
   That's a softmax with temperature σ.
@@ -349,7 +375,7 @@ and loops run longer.
 | I | `p_I`, back-wiring probability, fixed at build time | High | ≈ 0 (E) |
 | N | Layer widths going inward | Narrowing, e.g. 8 → 4 → 2 | Constant, e.g. 8 → 8 → 8 (S) |
 | F | Threshold θ on each connection | High | Low (T) |
-| P | Noise scale σ, at consciousness by default | High | 0 (J) |
+| P | One dial driving noradrenaline (noise, neuron temperature) and dopamine (novelty bonus) | 1 | 0 (J) |
 | Decay | Per neuron or global | (no letter) | |
 | Fixed | Capacity per neuron, sensor count, all prompts | | |
 
@@ -361,7 +387,7 @@ seed: 1             # wiring draw
 p_I: 0.4            # I
 layers: [8, 4, 2]   # N (neurons per layer)
 threshold: 1        # T (low)
-noise: 1.2          # P
+P: 1.0              # P (noradrenaline + dopamine novelty)
 noise_at: consciousness
 decay: 0.05
 ```
@@ -372,7 +398,7 @@ seed: 1
 p_I: 0.0            # E
 layers: [8, 8, 8]   # S
 threshold: 7        # F (high)
-noise: 0.0          # J
+P: 0.0              # J
 noise_at: consciousness
 decay: 0.3
 ```
@@ -387,7 +413,8 @@ tasks where the theory makes a prediction:
 
 | Dial | Task | Prediction |
 |---|---|---|
-| P | Multi-armed bandit | Higher σ → more exploration, more regret early, may find the better arm |
+| P | Multi-armed bandit | Higher P → more exploration, more regret early, may find the better arm |
+| P | Open dilemmas (the boat) | Higher P → more forward leaps, more varied answers across runs |
 | F | Inputs with small contradictory details | High θ ignores them; low θ catches them |
 | I | Tasks with checkable errors | Higher `p_I` → more self-correction, higher latency. Different seeds of the same type should vary, but less than different types do. |
 | N | Detail recall vs. abstraction/generalization | Narrower layers → better abstraction, worse literal recall |

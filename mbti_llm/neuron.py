@@ -7,7 +7,9 @@ Each tick a neuron that received input:
 2. asks the LLM (shared prompt, no weights shown) for the next thoughts, each
    citing its inputs;
 3. sets weights with the split rule: an input cited by k outputs gives w/k to each;
-4. adds P's noise if noise_at == "everywhere";
+4. P, dopamine: the central novelty detector boosts thoughts unlike anything
+   the mind has had before; P, noradrenaline: weight noise if noise_at == "everywhere"
+   (noradrenaline also sets the LLM's sampling temperature in step 2);
 5. drops thoughts below F's threshold (relative to the strongest) and the fixed floor;
 6. keeps the top `capacity`;
 7. returns the list; the network splits its weight across the outgoing connections.
@@ -26,6 +28,41 @@ from .prompts import NEURON_PROMPT, NEURON_SCHEMA, numbered
 
 def words(text: str) -> frozenset[str]:
     return frozenset("".join(c.lower() if c.isalnum() else " " for c in text).split())
+
+
+def jaccard(a: frozenset[str], b: frozenset[str]) -> float:
+    return len(a & b) / len(a | b) if (a or b) else 1.0
+
+
+class NoveltyDetector:
+    """One per mind, like the hippocampus: compares each new thought with
+    everything the mind has had so far. Novelty = 1 - closest word overlap.
+    Thoughts produced in the same tick are judged against the same memory,
+    so firing order within a tick doesn't matter."""
+
+    def __init__(self):
+        self.seen: list[frozenset[str]] = []
+        self.pending: list[frozenset[str]] = []
+
+    def novelty(self, text: str) -> float:
+        w = words(text)
+        if not self.seen or not w:
+            return 1.0
+        return 1.0 - max(jaccard(w, s) for s in self.seen)
+
+    def boost(self, thoughts: list[Thought], beta: float) -> list[Thought]:
+        out = []
+        for t in thoughts:
+            out.append(t.scaled(math.exp(beta * self.novelty(t.text))) if beta > 0 else t)
+            self.pending.append(words(t.text))
+        return out
+
+    def observe(self, thoughts: list[Thought]) -> None:
+        self.pending.extend(words(t.text) for t in thoughts)
+
+    def end_tick(self) -> None:
+        self.seen.extend(self.pending)
+        self.pending = []
 
 
 class Habituation:
@@ -110,7 +147,7 @@ class Neuron:
         self.habituation = Habituation(fixed.habituation, fixed.same_thought)
         self.stats: list[dict] = []   # per firing: inputs in, thoughts out (watch for over-merging)
 
-    def fire(self) -> list[Thought]:
+    def fire(self, novelty: "NoveltyDetector | None" = None, call_seed: int = 0) -> list[Thought]:
         fresh = self.habituation.apply(self.inbox)
         inputs = merge_same_text(fresh + self.memory)
         inputs = [t for t in inputs if t.w >= self.fixed.weight_floor]
@@ -118,7 +155,8 @@ class Neuron:
         if not inputs:
             return []
         prompt = NEURON_PROMPT.format(inputs=numbered([t.text for t in inputs]))
-        reply = self.llm.json_call(prompt, NEURON_SCHEMA)
+        temperature = self.fixed.ne_temperature_per_P * self.p.P
+        reply = self.llm.json_call(prompt, NEURON_SCHEMA, temperature=temperature, seed=call_seed)
         raw = []
         for item in reply.get("thoughts", []):
             try:
@@ -127,8 +165,10 @@ class Neuron:
                 continue
             raw.append((str(item.get("text", "")), cites))
         out = split_rule(inputs, raw)
+        if novelty is not None:
+            out = novelty.boost(out, self.fixed.novelty_per_P * self.p.P)
         if self.p.noise_at == "everywhere":
-            out = add_noise(out, self.p.noise, self.rng)
+            out = add_noise(out, self.fixed.ne_noise_per_P * self.p.P, self.rng)
         out = threshold_and_cap(out, self.p.threshold, self.fixed.weight_floor, self.fixed.capacity)
         self.memory = [t for t in out]
         self.stats.append({"in": len(inputs), "llm_out": len(raw), "kept": len(out)})

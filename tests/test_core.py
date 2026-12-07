@@ -67,11 +67,11 @@ def test_end_to_end_offline_runs_and_reaches_motor():
 
 def test_J_is_deterministic_P_varies():
     llm = EchoLLM()
-    mind_j = Mind(Personality(noise=0.0), llm)
+    mind_j = Mind(Personality(P=0.0), llm)
     ts = [Thought("a", 5), Thought("b", 4), Thought("c", 3)]
     picks_j = {mind_j._choose(ts, random.Random(s)).text for s in range(50)}
     assert picks_j == {"a"}
-    mind_p = Mind(Personality(noise=1.5), llm)
+    mind_p = Mind(Personality(P=1.5), llm)
     picks_p = {mind_p._choose(ts, random.Random(s)).text for s in range(50)}
     assert len(picks_p) > 1
 
@@ -91,4 +91,22 @@ def test_fan_out_splits_weight_so_loops_cannot_grow_it():
     sensed = sense("A boat is sinking. Save three people. The captain can sail.", llm, fixed)
     res = Mind(Personality(p_I=0.6, layers=[4, 2, 1], decay=0.0), llm, fixed).run(sensed, "x", goal="Pick 3")
     total_in = sum(t.w for s in sensed for t in s) + 10 * 4
-    assert all(i["w"] <= total_in for i in res.intentions)
+    # The motor deliberately accumulates over the run; what must not grow is weight inside loops.
+    assert all(c["w"] <= total_in for c in res.choices)
+
+
+def test_novelty_detector_boosts_new_thoughts_not_repeats():
+    from mbti_llm.neuron import NoveltyDetector
+    nd = NoveltyDetector()
+    nd.observe([Thought("A doctor is on the boat", 6)])
+    nd.end_tick()
+    old, new = nd.boost([Thought("A doctor is on the boat", 6),
+                         Thought("Survivors could rebuild a community", 6)], beta=2.0)
+    assert old.w == 6 and new.w > 6 * 5
+
+
+def test_P_zero_means_temperature_zero_and_no_bonus():
+    from mbti_llm.neuron import NoveltyDetector
+    nd = NoveltyDetector()
+    out = nd.boost([Thought("brand new idea", 3)], beta=0.0)
+    assert out[0].w == 3

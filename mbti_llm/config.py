@@ -18,6 +18,11 @@ class Fixed:
     max_ticks: int = 10            # safety cap on ticks per run
     habituation: float = 0.5       # weight factor each time a neuron receives a thought it has seen before
     same_thought: float = 0.8      # word overlap (Jaccard) at which two thoughts count as the same for habituation
+    # P drives two mechanisms, each with its own constant (both equal to P for now):
+    ne_noise_per_P: float = 1.0        # noradrenaline: noise sigma at consciousness (and everywhere, if set)
+    ne_temperature_per_P: float = 0.8  # noradrenaline: sampling temperature of each neuron's LLM
+    novelty_per_P: float = 2.0         # dopamine: novelty bonus beta, w * exp(beta * novelty)
+    action_layers: list[int] = field(default_factory=lambda: [2])  # action path (kept small for speed)
     short_input_words: int = 200   # below this, sensors split by aspect instead of position
     max_observations: int = 10     # per sensor
     aspects: list[str] = field(default_factory=lambda: [
@@ -33,18 +38,15 @@ class Fixed:
 @dataclass
 class Personality:
     name: str = "unnamed"
-    seed: int = 1                       # draws the wiring (I) and the noise stream (P)
+    seed: int = 1                       # draws the wiring (I); runs draw P's randomness separately
     p_I: float = 0.0                    # I: probability a connection points back to an earlier neuron
     layers: list[int] = field(default_factory=lambda: [6, 6, 6])  # N: perception widths, inward
     threshold: float = 0.1              # F: drop thoughts below threshold x strongest in the list
-    noise: float = 0.0                  # P: noise scale sigma
-    noise_at: str = "consciousness"     # P: "consciousness" or "everywhere"
+    P: float = 0.0                      # P: exploration, 0 (J) to 1 (P); drives noradrenaline and dopamine novelty
+    noise_at: str = "consciousness"     # where noradrenaline's weight noise acts: "consciousness" or "everywhere"
     decay: float = 0.2                  # dopamine: fraction of weight lost per tick
     loop_bias: float = 0.5              # I: chance ratio of each extra layer of loop distance
 
-    @property
-    def action_layers(self) -> list[int]:
-        return list(reversed(self.layers))
 
     @classmethod
     def load(cls, path: Path) -> "Personality":
@@ -61,7 +63,7 @@ DIALS = {
     "I": ("p_I", 0.0, 0.35),
     "N": ("layers", [6, 6, 6], [6, 3, 1]),
     "F": ("threshold", 0.1, 0.6),
-    "P": ("noise", 0.0, 1.0),
+    "P": ("P", 0.0, 1.0),
 }
 
 

@@ -2,8 +2,8 @@
 name: INTP
 seed: 1               # wiring draw
 p_I: 0.35             # I: chance a connection loops back to an earlier neuron
-layers: [6, 3, 1]     # N: perception narrows inward (action path mirrors it)
+layers: [6, 3, 1]     # N: perception narrows inward
 threshold: 0.1        # T: keep thoughts down to 10% of the strongest
-noise: 1.0            # P: noise on weights
+P: 1.0                # P: noradrenaline noise + dopamine novelty bonus
 noise_at: consciousness
 decay: 0.1            # slow decay: long working memory

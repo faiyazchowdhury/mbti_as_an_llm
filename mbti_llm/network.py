@@ -6,6 +6,7 @@ Perception widths come from `personality.layers` (N narrows them); the action
 path mirrors them. Every forward connection is drawn once from the wiring seed
 and, with probability p_I, redirected to a random earlier neuron (I).
 Consciousness is plain code: it adds P's noise and acts on the strongest thought.
+The action path has a fixed, small width (Fixed.action_layers) to keep runs fast.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 from .config import Fixed, Personality
 from .llm import LLM
 from .mind import MindFile, Thought, merge_same_text
-from .neuron import Habituation, Neuron, threshold_and_cap
+from .neuron import Habituation, Neuron, NoveltyDetector, threshold_and_cap
 from .prompts import MOTOR_PROMPT, MOTOR_SCHEMA
 
 
@@ -62,8 +63,10 @@ class Mind:
             raise ValueError("need at least one perception layer")
 
         # Layer list in path order. C (consciousness) sits between the two paths.
-        self.layer_names = [f"P{i}" for i in range(k)] + ["C"] + [f"A{i}" for i in range(k)] + ["M"]
-        widths = list(personality.layers) + [1] + personality.action_layers + [1]
+        a = len(self.fixed.action_layers)
+        self.layer_names = [f"P{i}" for i in range(k)] + ["C"] + [f"A{i}" for i in range(a)] + ["M"]
+        self.action_widths = list(self.fixed.action_layers)
+        widths = list(personality.layers) + [1] + self.action_widths + [1]
         self.widths = dict(zip(self.layer_names, widths))
         self.order = {name: idx for idx, name in enumerate(self.layer_names)}
         self.neuron_layers = [n for n in self.layer_names if n not in ("C", "M")]
@@ -134,6 +137,8 @@ class Mind:
             n.memory, n.inbox, n.stats = [], [], []
             n.habituation.reset()
         c_habit = Habituation(self.fixed.habituation, self.fixed.same_thought)
+        novelty = NoveltyDetector()
+        call_seeds = random.Random(run_seed * 104729 + self.p.seed)
         calls0, hits0, secs0 = self.llm.calls, self.llm.cache_hits, self.llm.seconds
         keep = 1.0 - self.p.decay
         floor = self.fixed.weight_floor
@@ -148,6 +153,7 @@ class Mind:
         n_sensors = len(sensor_thoughts)
         for s, thoughts in enumerate(sensor_thoughts):
             log(0, f"S.{s}", thoughts)
+            novelty.observe(thoughts)
             for j in forward_map(n_sensors, self.widths["P0"], s):
                 self.neurons[f"P0.{j}"].inbox.extend(thoughts)
         # Goal broadcast: every first-layer neuron knows what is being asked.
@@ -165,7 +171,7 @@ class Mind:
             for name, neuron in self.neurons.items():
                 if not neuron.inbox:
                     continue
-                out = neuron.fire()
+                out = neuron.fire(novelty, call_seeds.randrange(2**31))
                 log(tick, name, out)
                 # The output's weight is split across outgoing connections, so
                 # fan-out (and loops) can't create weight out of nothing.
@@ -208,6 +214,7 @@ class Mind:
                     self.neurons[e.target].inbox.append(Thought(choice.text, choice.w, choice.source))
                 delivered_any = True
 
+            novelty.end_tick()
             # Working memory decays everywhere.
             for n in self.neurons.values():
                 n.decay()
@@ -248,7 +255,7 @@ class Mind:
     def _choose(self, thoughts: list[Thought], rng: random.Random) -> Thought:
         """Act on the strongest thought after noise. With Gumbel noise this equals
         sampling in proportion to w^(1/sigma), i.e. a softmax with temperature sigma."""
-        sigma = self.p.noise
+        sigma = self.fixed.ne_noise_per_P * self.p.P
         def score(t: Thought) -> float:
             g = -math.log(-math.log(max(rng.random(), 1e-12))) if sigma > 0 else 0.0
             return math.log(t.w) + sigma * g
