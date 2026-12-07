@@ -102,7 +102,16 @@ def test_novelty_detector_boosts_new_thoughts_not_repeats():
     nd.end_tick()
     old, new = nd.boost([Thought("A doctor is on the boat", 6),
                          Thought("Survivors could rebuild a community", 6)], beta=2.0)
-    assert old.w == 6 and new.w > 6 * 5
+    assert new.w > 5 * old.w                    # weight shifts toward the novel thought...
+    assert abs(old.w + new.w - 12) < 1e-9       # ...without creating any
+
+
+def test_rewording_is_not_novel():
+    from mbti_llm.neuron import NoveltyDetector
+    nd = NoveltyDetector()
+    nd.observe([Thought("The selection process is critical for survival", 6)])
+    nd.end_tick()
+    assert nd.novelty("Selection process is critical to survival") < 0.05
 
 
 def test_P_zero_means_temperature_zero_and_no_bonus():

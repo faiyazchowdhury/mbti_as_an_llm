@@ -26,8 +26,19 @@ from .mind import Thought, merge_same_text
 from .prompts import NEURON_PROMPT, NEURON_SCHEMA, numbered
 
 
+STOPWORDS = frozenset("""
+a an the and or but if then so of to in on at by for from with without into onto as is are was were be been
+being am do does did has have had it its this that these those there their they them he she his her we our
+you your i my me who whom which what when where why how all any some no not can could would should will may
+might must shall than too very just also more most such only own same other each both few many much
+""".split())
+
+
 def words(text: str) -> frozenset[str]:
-    return frozenset("".join(c.lower() if c.isalnum() else " " for c in text).split())
+    """Meaning words only, so rewordings with different filler words still match."""
+    raw = "".join(c.lower() if c.isalnum() else " " for c in text).split()
+    content = frozenset(w for w in raw if w not in STOPWORDS)
+    return content or frozenset(raw)
 
 
 def jaccard(a: frozenset[str], b: frozenset[str]) -> float:
@@ -51,11 +62,15 @@ class NoveltyDetector:
         return 1.0 - max(jaccard(w, s) for s in self.seen)
 
     def boost(self, thoughts: list[Thought], beta: float) -> list[Thought]:
-        out = []
+        """Shift weight toward novel thoughts without creating weight: boosted
+        weights are rescaled so the list keeps its original total."""
         for t in thoughts:
-            out.append(t.scaled(math.exp(beta * self.novelty(t.text))) if beta > 0 else t)
             self.pending.append(words(t.text))
-        return out
+        if beta <= 0 or not thoughts:
+            return thoughts
+        boosted = [t.scaled(math.exp(beta * self.novelty(t.text))) for t in thoughts]
+        scale = sum(t.w for t in thoughts) / sum(t.w for t in boosted)
+        return [t.scaled(scale) for t in boosted]
 
     def observe(self, thoughts: list[Thought]) -> None:
         self.pending.extend(words(t.text) for t in thoughts)
