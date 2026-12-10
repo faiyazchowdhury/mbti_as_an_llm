@@ -96,3 +96,31 @@ Fix: outputs are labeled "same" (a merge of rewordings: weights summed) or
 - INTP and INTJ share a seed, so they have the same wiring. They differ only
   in F and P.
 - Still nothing about the future after the rescue, and no "repopulate".
+
+## Run 5 (2026-12-10): "task" kind, motor limited to the mind, per-type wiring
+
+| Type | Saved | From the mind | Added by motor | Time |
+|---|---|---|---|---|
+| INTP | pregnant mother, smart child, strong man | all | — | 27 min |
+| ESFJ | doctor, captain, pregnant mother | — | all 3 | 14 min |
+| ENFP | pregnant mother, doctor, captain | — | all 3 | 13 min |
+| INTJ | doctor, smart child, strong man | child | doctor, strong man | 31 min |
+
+- INTP's answer came entirely from its own reasoning, with a plan: "The child
+  could assist in rescuing the pregnant mother", "The man could provide
+  support to rescue the mother", "The child and man can help the mother". The
+  motor followed the mind.
+- ESFJ and ENFP: the mind held only restatements of the task. Gemma's motor
+  ignored the new rule and answered with its own default instead of saying
+  "undecided".
+- Restating the task still dominates in the wide (S) and fast (E) types. ESFJ's
+  "We need to rescue three people from the boat" reached weight 60. That is
+  exactly the goal broadcast: 10 × 6 first-layer neurons, carried forward along
+  separate chains and summed again at the motor. The "task" kind only helps when
+  the copies meet inside one neuron.
+- ESFJ (6 ticks) and ENFP (5 ticks) went quiet early. ENFP's consciousness made
+  only one choice: the goal itself.
+- INTJ ruminated on time pressure ("time is critical", "the rescue must begin
+  immediately"). At the last tick it reached "The scientist, mother, and child
+  need to be rescued", too late to shape the answer.
+- ENFP's strongest intention was still "This is a difficult decision" (27).
