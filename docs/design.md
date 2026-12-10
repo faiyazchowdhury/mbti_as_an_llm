@@ -122,6 +122,10 @@ How an output combines its shares depends on its kind, which the LLM labels:
   **summed**, so agreement adds up. This is what N's fan-in relies on.
 - **"new"**: anything else (a conclusion, combination, leap or summary). It gets
   the **average** share, so a new idea is as strong as its sources.
+- **"task"**: it only repeats what has to be done or decided, without deciding
+  anything. It also gets the **average**: restating the question, however
+  often, can't gain weight by merging. (Run 4: in ENFP, six rewordings of
+  "three people need to be saved" summed up and crowded out actual answers.)
 
 Consequences:
 - Weight never grows inside a neuron: a neuron can't create more "energy" than
@@ -231,7 +235,11 @@ across personalities, and is the only part that knows the world's action
 format. The mind's neurons never need to.
 
 The motor sees the task's answer format, including the list of options, and
-may make the final pick when the mind hands it a short list. To tell the
+may make the final pick when the mind hands it a short list. It sees the
+12 strongest accumulated intentions and may name only people, things or
+choices that appear in them; if they name too few, it says the rest is
+undecided. (Run 4: the motor added the doctor and captain in all four types,
+which is Gemma's own default answer, not the mind's.) To tell the
 personality's choices from the motor's, each run logs which picked options
 were already in the mind's final intentions (`from_mind`) and which the motor
 added (`added_by_motor`).
@@ -281,6 +289,8 @@ orderly chain and rewire some edges at random.
 | Choice | Default | Why |
 |---|---|---|
 | When the randomness happens | **Once, at build time**, from a seed. The wiring stays fixed after that. | It's a connectome, truly α. Different seeds give different individuals of the same type. It keeps I separate from P, which is per-tick randomness. |
+| Seed per type | Each four-letter type gets its own seed (a hash of its name) | Otherwise INTP and INTJ get identical wiring and differ only in F and P |
+| How many loops | Exactly `round(p_I × eligible connections)`, at least 1 when `p_I > 0`; which connections loop is random | The network is small (6 connections can loop in an N type), so independent coin flips sometimes left an I type with no loops at all |
 | Redirect or copy | **Redirect**: a back-wired connection goes back *instead of* forward | A high-I mind is visibly slower to act, as the theory predicts |
 | Which earlier neuron | **Biased toward nearby neurons**: short loops common, long loops rare | More brain-like |
 | Stopping | Decay and the F threshold make loops fade out. A **hard cap** on ticks per action is a safety limit. | No infinite loops |

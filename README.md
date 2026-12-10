@@ -95,7 +95,7 @@ motor  ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 
 | Trait | Where it lives in this layout |
 |---|---|
-| I | `p_I`: the probability that a connection points back to a random earlier mind instead of forward |
+| I | `p_I`: the share of connections that point back to a random earlier mind instead of forward |
 | N | How quickly layers narrow going inward (e.g. 8 → 4 → 2 minds vs. 8 → 8 → 8). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
 | F | The weight threshold on each connection |
 | P | Exploration, two ways: noradrenaline (noise on weights at consciousness, and the neurons' sampling temperature) and dopamine (a central novelty detector that boosts thoughts unlike anything seen before). One P dial drives both for now. |

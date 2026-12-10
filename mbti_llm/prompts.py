@@ -16,7 +16,7 @@ Rules:
 - Do not comment on the thinking itself (such as how hard or complex a decision is).
 - Never change the facts in the inputs.
 - Each output lists which input thoughts it comes from, by number.
-- Each output has a kind: "same" if it only restates inputs that say the same thing, "new" for anything else (a conclusion, a combination, a leap, a summary, or a single input kept as it is).
+- Each output has a kind: "same" if it only restates inputs that say the same thing; "task" if it only repeats what has to be done or decided, without deciding anything; "new" for anything else (a conclusion, a combination, a leap, a summary, or a single input kept as it is).
 - Every input must be used by at least one output.
 
 Example 1:
@@ -25,11 +25,15 @@ Inputs:
 2. It rained this morning
 3. Rain makes roads wet
 4. The bakery opens at 8
+5. We must decide when to leave
+6. A time to leave has to be chosen
 Output:
 {{"thoughts": [
   {{"text": "The road is wet from the morning rain", "from": [1, 2, 3], "kind": "new"}},
   {{"text": "The roads may be slippery for the drive to the bakery", "from": [1, 4], "kind": "new"}},
-  {{"text": "The bakery opens at 8", "from": [4], "kind": "new"}}
+  {{"text": "The bakery opens at 8", "from": [4], "kind": "new"}},
+  {{"text": "We need to decide when to leave", "from": [5, 6], "kind": "task"}},
+  {{"text": "Leaving before 8 means waiting at the bakery door", "from": [4, 5], "kind": "new"}}
 ]}}
 
 Example 2:
@@ -60,7 +64,7 @@ NEURON_SCHEMA = {
                 "properties": {
                     "text": {"type": "string"},
                     "from": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
-                    "kind": {"type": "string", "enum": ["same", "new"]},
+                    "kind": {"type": "string", "enum": ["same", "new", "task"]},
                 },
                 "required": ["text", "from", "kind"],
             },
@@ -103,6 +107,7 @@ SENSOR_SCHEMA = {
 }
 
 MOTOR_PROMPT = """You are a voice. You put a mind's intentions into words. You do not think for yourself: express only what the intentions say, strongest first, and add no reasoning of your own.
+Name only people, things or choices that appear in the intentions. If the intentions name fewer than the reply format asks for, name only those and say the rest is undecided.
 
 Reply format: {action_format}
 Reply as JSON: {{"reply": "..."}}

@@ -137,3 +137,18 @@ def test_same_sums_but_new_averages_so_summaries_cannot_hoard():
     assert w["It is late"] == 8                        # agreement adds up
     assert w["Many people are on the boat"] == (3 + 6 + 3) / 3   # summary is only average-strong
     assert w["Save the doctor and the child"] == 3
+
+
+def test_task_restatements_average_instead_of_summing():
+    inputs = [Thought("We must choose 3 people", 10.0, "world"), Thought("Three people must be picked", 10.0, "world")]
+    same = split_rule(inputs, [("Three people must be chosen", [0, 1], "same")])
+    task = split_rule(inputs, [("Three people must be chosen", [0, 1], "task")])
+    assert same[0].w == 20.0
+    assert task[0].w == 10.0
+
+
+def test_types_get_their_own_wiring():
+    llm = EchoLLM()
+    assert corner("INTP").seed != corner("INTJ").seed
+    assert corner("INTP").seed == corner("intp").seed
+    assert Mind(corner("INTP"), llm).wiring_summary() != Mind(corner("INTJ"), llm).wiring_summary()

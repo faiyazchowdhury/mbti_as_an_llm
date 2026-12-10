@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+import zlib
 
 import yaml
 
@@ -14,6 +15,7 @@ class Fixed:
 
     sensors: int = 6               # number of sense cells
     capacity: int = 6              # max thoughts a neuron holds
+    motor_intentions: int = 12     # strongest accumulated intentions the motor sees
     weight_floor: float = 0.5      # absolute minimum weight; lets loops fade out
     max_ticks: int = 10            # safety cap on ticks per run
     habituation: float = 0.5       # weight factor each time a neuron receives a thought it has seen before
@@ -67,9 +69,17 @@ DIALS = {
 }
 
 
-def corner(mbti: str, seed: int = 1, **overrides) -> Personality:
+def type_seed(mbti: str) -> int:
+    """Each type gets its own wiring draw, so types that share I (e.g. INTP and
+    INTJ) don't end up with identical loops. Stable across runs and machines."""
+    return zlib.crc32(mbti.upper().encode()) % 10_000 + 1
+
+
+def corner(mbti: str, seed: int | None = None, **overrides) -> Personality:
     """Build a corner-of-the-space personality from a four-letter type, e.g. 'INTP'."""
     mbti = mbti.upper()
+    if seed is None:
+        seed = type_seed(mbti)
     assert len(mbti) == 4 and mbti[0] in "IE" and mbti[1] in "NS" and mbti[2] in "FT" and mbti[3] in "PJ", mbti
     values = {}
     for letter, (attr, off, on) in DIALS.items():

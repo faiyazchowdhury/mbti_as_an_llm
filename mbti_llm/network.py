@@ -97,32 +97,38 @@ class Mind:
 
     def _wire(self) -> dict[str, list[Edge]]:
         rng = self.wiring_rng
-        edges: dict[str, list[Edge]] = {}
-        for src, targets in self._forward_edges().items():
+        forward = self._forward_edges()
+        edges = {src: [Edge(t) for t in targets] for src, targets in forward.items()}
+        # Connections that could loop back: any edge whose source has an earlier
+        # neuron layer to point at (never from C, never to C or M).
+        eligible = [(src, i) for src, targets in forward.items() for i in range(len(targets))
+                    if src.split(".")[0] != "C"
+                    and any(self.order[l] < self.order[src.split(".")[0]] for l in self.neuron_layers)]
+        # p_I is each connection's chance of looping back. The network is small, so
+        # we draw exactly round(p_I x eligible) loops (at least one when p_I > 0)
+        # and pick which ones at random: luck changes where the loops are, not
+        # whether an I type has any.
+        k = 0 if self.p.p_I <= 0 else max(1, round(self.p.p_I * len(eligible)))
+        rng.shuffle(eligible)
+        fwd_left = {}
+        for src, targets in forward.items():
             layer = src.split(".")[0]
+            fwd_left[layer] = fwd_left.get(layer, 0) + len(targets)
+        for src, i in eligible:
+            if k == 0:
+                break
+            layer = src.split(".")[0]
+            # Every layer keeps at least one forward connection, so signals can still reach the world.
+            if fwd_left[layer] == 1:
+                continue
             src_idx = self.order[layer]
-            # Earlier neuron layers this source could loop back to (never C, never M).
             earlier = [l for l in self.neuron_layers if self.order[l] < src_idx]
-            out = []
-            for t in targets:
-                if layer != "C" and earlier and rng.random() < self.p.p_I:
-                    # Short loops are more likely than long ones.
-                    dists = [src_idx - self.order[l] for l in earlier]
-                    weights = [self.p.loop_bias ** (d - 1) for d in dists]
-                    back_layer = rng.choices(earlier, weights=weights)[0]
-                    j = rng.randrange(self.widths[back_layer])
-                    out.append(Edge(f"{back_layer}.{j}", back=True))
-                else:
-                    out.append(Edge(t))
-            edges[src] = out
-
-        # Every layer keeps at least one forward connection, so signals can still reach the world.
-        for layer in self.neuron_layers:
-            srcs = [s for s in edges if s.split(".")[0] == layer]
-            if srcs and all(e.back for s in srcs for e in edges[s]):
-                s = rng.choice(srcs)
-                fwd = self._forward_edges()[s]
-                edges[s][0] = Edge(fwd[0])
+            # Short loops are more likely than long ones.
+            weights = [self.p.loop_bias ** (src_idx - self.order[l] - 1) for l in earlier]
+            back_layer = rng.choices(earlier, weights=weights)[0]
+            edges[src][i] = Edge(f"{back_layer}.{rng.randrange(self.widths[back_layer])}", back=True)
+            fwd_left[layer] -= 1
+            k -= 1
         return edges
 
     def wiring_summary(self) -> dict:
@@ -264,7 +270,7 @@ class Mind:
     def _motor(self, m_store: list[Thought], action_format: str) -> tuple[str, list[dict]]:
         if not m_store:
             return "(no action reached the world)", []
-        top = sorted(m_store, key=lambda t: t.w, reverse=True)[: self.fixed.capacity]
+        top = sorted(m_store, key=lambda t: t.w, reverse=True)[: self.fixed.motor_intentions]
         intentions = [{"text": t.text, "w": round(t.w, 3)} for t in top]
         prompt = MOTOR_PROMPT.format(action_format=action_format,
                                      intentions="\n".join(f"{i+1}. {t.text}" for i, t in enumerate(top)))

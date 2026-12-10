@@ -117,6 +117,9 @@ def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
     - kind "new" (an inference, leap or summary of different things): the
       average share. A new idea is as strong as its sources, so a broad summary
       citing everything can't hoard all their weight.
+    - kind "task" (only repeats what has to be done or decided): the average
+      share too. Restating the question, however often, can't gain weight from
+      merging, so it can't crowd out actual answers.
     A missing kind counts as "new".
 
     Inputs no output cites are passed through unchanged: the LLM is not allowed
@@ -189,7 +192,7 @@ class Neuron:
                 cites = [int(c) - 1 for c in item.get("from", [])]
             except (TypeError, ValueError):
                 continue
-            kind = "same" if item.get("kind") == "same" else "new"
+            kind = item.get("kind") if item.get("kind") in ("same", "task") else "new"
             raw.append((str(item.get("text", "")), cites, kind))
         out = split_rule(inputs, raw)
         if novelty is not None:
