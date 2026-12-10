@@ -70,3 +70,29 @@ bonus), smaller action path.
 
 Fix: outputs are labeled "same" (a merge of rewordings: weights summed) or
 "new" (anything else: the average share).
+
+## Run 4 (2026-12-10): same/new kinds, default types
+
+| Type | Saved | From the mind | Added by motor | Time |
+|---|---|---|---|---|
+| INTP | scientist, doctor, captain | scientist | doctor, captain | 41 min |
+| ESFJ | smart child, doctor, captain | child | doctor, captain | 16 min |
+| ENFP | pregnant mother, doctor, captain (+child) | — | all | 7 min |
+| INTJ | scientist, doctor, captain | scientist | doctor, captain | 30 min |
+
+- Broad summaries citing everyone no longer win. But a different kind of
+  generic thought now dominates: restatements of the task. ENFP's top 6
+  intentions are all "three people need to be saved", merged as "same" and
+  summed, partly from the goal broadcast. Its mind did choose "The scientist,
+  pregnant mother, and child need to be saved" at tick 6, but with low weight.
+- The motor added doctor and captain in all four types. That looks like
+  Gemma's default answer, not anything the mind produced.
+- INTJ ruminated: 5 of its 8 choices were about the scientist who cannot
+  swim. Its back-edges re-fed the same worry into the network.
+- ESFJ commented on the thinking despite the rule against it: "It is a
+  difficult decision" was its strongest thought, at weight 20.
+- INTP distorted a fact ("eleven people") and made one leap: "The scientist's
+  knowledge could help the intelligent child contribute to the rescue".
+- INTP and INTJ share a seed, so they have the same wiring. They differ only
+  in F and P.
+- Still nothing about the future after the rescue, and no "repopulate".
