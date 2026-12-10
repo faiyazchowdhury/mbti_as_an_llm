@@ -108,24 +108,35 @@ class Habituation:
         self.seen = []
 
 
-def split_rule(inputs: list[Thought], outputs: list[tuple[str, list[int]]]) -> list[Thought]:
-    """Weights from citations. `outputs` holds (text, cited 0-based input indexes).
+def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
+    """Weights from citations. `outputs` holds (text, cited 0-based input indexes[, kind]).
+
+    Each input's weight is split among the outputs that cite it. Then:
+    - kind "same" (inputs saying the same thing in other words): shares are
+      summed. Agreement adds up, which is what N's fan-in relies on.
+    - kind "new" (an inference, leap or summary of different things): the
+      average share. A new idea is as strong as its sources, so a broad summary
+      citing everything can't hoard all their weight.
+    A missing kind counts as "new".
 
     Inputs no output cites are passed through unchanged: the LLM is not allowed
     to filter (that's F's job, done in code)."""
     cite_count = [0] * len(inputs)
     cleaned = []
-    for text, cites in outputs:
+    for item in outputs:
+        text, cites = item[0], item[1]
+        kind = item[2] if len(item) > 2 else "new"
         cites = sorted({c for c in cites if 0 <= c < len(inputs)})
         if not cites or not text.strip():
             continue
-        cleaned.append((text.strip(), cites))
+        cleaned.append((text.strip(), cites, kind))
         for c in cites:
             cite_count[c] += 1
 
     result = []
-    for text, cites in cleaned:
-        w = sum(inputs[c].w / cite_count[c] for c in cites)
+    for text, cites, kind in cleaned:
+        shares = [inputs[c].w / cite_count[c] for c in cites]
+        w = sum(shares) if kind == "same" else sum(shares) / len(shares)
         source = "self" if any(inputs[c].source == "self" for c in cites) else "world"
         result.append(Thought(text, w, source))
     for i, t in enumerate(inputs):
@@ -178,7 +189,8 @@ class Neuron:
                 cites = [int(c) - 1 for c in item.get("from", [])]
             except (TypeError, ValueError):
                 continue
-            raw.append((str(item.get("text", "")), cites))
+            kind = "same" if item.get("kind") == "same" else "new"
+            raw.append((str(item.get("text", "")), cites, kind))
         out = split_rule(inputs, raw)
         if novelty is not None:
             out = novelty.boost(out, self.fixed.novelty_per_P * self.p.P)

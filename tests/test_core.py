@@ -10,11 +10,15 @@ from mbti_llm.senses import sense
 
 def test_split_rule_conserves_weight_and_passes_uncited():
     inputs = [Thought("hungry", 4), Thought("night", 6), Thought("empty fridge", 3)]
-    out = split_rule(inputs, [("go out for food", [0, 2]), ("late and hungry", [0, 1])])
+    # "same" merges conserve weight exactly...
+    out = split_rule(inputs, [("go out for food", [0, 2], "same"), ("late and hungry", [0, 1], "same")])
     w = {t.text: t.w for t in out}
     assert w["go out for food"] == 4 / 2 + 3
     assert w["late and hungry"] == 4 / 2 + 6
     assert abs(sum(w.values()) - 13) < 1e-9
+    # ...while "new" thoughts take the average share, so weight never grows.
+    out = split_rule(inputs, [("go out for food", [0, 2], "new"), ("late and hungry", [0, 1], "new")])
+    assert sum(t.w for t in out) <= 13
 
 
 def test_uncited_input_is_passed_through_not_dropped():
@@ -119,3 +123,17 @@ def test_P_zero_means_temperature_zero_and_no_bonus():
     nd = NoveltyDetector()
     out = nd.boost([Thought("brand new idea", 3)], beta=0.0)
     assert out[0].w == 3
+
+
+def test_same_sums_but_new_averages_so_summaries_cannot_hoard():
+    inputs = [Thought("doctor on board", 6), Thought("captain on board", 6),
+              Thought("child on board", 6), Thought("it's late", 4), Thought("it is late", 4)]
+    out = split_rule(inputs, [
+        ("Many people are on the boat", [0, 1, 2], "new"),
+        ("Save the doctor and the child", [0, 2], "new"),
+        ("It is late", [3, 4], "same"),
+    ])
+    w = {t.text: t.w for t in out}
+    assert w["It is late"] == 8                        # agreement adds up
+    assert w["Many people are on the boat"] == (3 + 6 + 3) / 3   # summary is only average-strong
+    assert w["Save the doctor and the child"] == 3

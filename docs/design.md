@@ -115,13 +115,22 @@ action path, an intention breaks into concrete steps, so lists tend to **grow**.
 
 The LLM decides *what follows from what*. Code decides *how much it matters*.
 
-**Split rule:** if an input is cited by k outputs, each gets `w / k` from it. An
-output's weight is the sum of what it gets from each input it cites.
+**Split rule:** if an input is cited by k outputs, each gets `w / k` from it.
+How an output combines its shares depends on its kind, which the LLM labels:
 
-- Total weight is conserved: a neuron can't create more "energy" than it
-  received.
+- **"same"**: it only restates inputs that say the same thing. Shares are
+  **summed**, so agreement adds up. This is what N's fan-in relies on.
+- **"new"**: anything else (a conclusion, combination, leap or summary). It gets
+  the **average** share, so a new idea is as strong as its sources.
+
+Consequences:
+- Weight never grows inside a neuron: a neuron can't create more "energy" than
+  it received.
 - The LLM can't inflate a thought by citing it many times.
-- N's summing then rewards only real agreement between inputs.
+- A broad summary can't hoard weight. Before this rule, every output summed its
+  shares, so "Multiple people are on a sinking boat" (citing all ten people)
+  always outweighed a concrete proposal citing three. Generic summaries won in
+  every personality (run 3 in `results/boat.md`).
 
 ### One shared prompt for every neuron
 

@@ -26,6 +26,7 @@ from .senses import sense
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-4b-it-Q4_K_M.gguf")
 ALL_TYPES = ["".join(t) for t in itertools.product("EI", "SN", "TF", "JP")]
+DEFAULT_TYPES = ["INTP", "ESFJ", "ENFP", "INTJ"]
 
 
 def mentions(text: str, keywords: list[str]) -> bool:
@@ -49,7 +50,8 @@ def option_check(options: dict, res) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", required=True, help="YAML with `prompt` and `action_format`")
-    ap.add_argument("--types", nargs="*", default=[], help="four-letter types, or 'all'")
+    ap.add_argument("--types", nargs="*", default=None,
+                    help=f"four-letter types, or 'all' (default: {' '.join(DEFAULT_TYPES)} when no --config)")
     ap.add_argument("--config", nargs="*", default=[], help="personality YAML files")
     ap.add_argument("--runs", type=int, default=1, help="runs per personality (different noise seeds)")
     ap.add_argument("--llm", default="gemma", choices=["gemma", "echo"])
@@ -66,10 +68,11 @@ def main() -> None:
         llm = LlamaCppLLM(args.model, cache_path=cache / "llm.sqlite")
 
     personalities = [Personality.load(Path(c)) for c in args.config]
-    types = ALL_TYPES if args.types == ["all"] else args.types
+    if args.types is None:
+        types = [] if args.config else DEFAULT_TYPES
+    else:
+        types = ALL_TYPES if args.types == ["all"] else args.types
     personalities += [corner(t) for t in types]
-    if not personalities:
-        ap.error("give --types or --config")
 
     print(f"Senses: reading the prompt with {fixed.sensors} sensors...", flush=True)
     sensed = sense(task["prompt"], llm, fixed, cache_dir=cache)

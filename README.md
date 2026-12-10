@@ -131,6 +131,7 @@ curl -L -o /home/user/models/gemma-3-4b-it-Q4_K_M.gguf \
 python -m pytest -q                                                   # offline tests
 python -m mbti_llm.run --task prompts/boat.yaml --types INTP --llm echo   # offline smoke test
 python -m mbti_llm.run --task prompts/boat.yaml --config configs/esfj.yaml configs/intp.yaml
+python -m mbti_llm.run --task prompts/boat.yaml        # default types: INTP ESFJ ENFP INTJ
 python -m mbti_llm.run --task prompts/boat.yaml --types all --runs 3
 ```
 
@@ -149,6 +150,7 @@ Code map:
 | `mbti_llm/config.py` | Personality dials, fixed settings, the 16 corner types |
 | `configs/` | Example personalities |
 | `prompts/` | Tasks: the prompt plus the answer format only the motor sees |
+| `results/` | Results of each experiment so far |
 
 ## Status
 

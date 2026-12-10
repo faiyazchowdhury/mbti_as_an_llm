@@ -1,0 +1,72 @@
+# Results: the sinking boat
+
+Task: `prompts/boat.yaml`. Model: Gemma 3 4B (Q4) on CPU. One run per type
+unless noted, so differences between types may be chance.
+
+"From the mind" means the picked person was already named in the mind's final
+intentions. "Added by motor" means the motor layer chose that person itself.
+The raw run folders (every neuron's `.mind` file per tick) are in `runs/`,
+which is not committed.
+
+## Run 1 (2026-12-06): first implementation
+
+| Type | Saved | Ticks | Time |
+|---|---|---|---|
+| ESFJ | doctor, captain, strong caring man | 7 | 4 min |
+| INTP | captain, pregnant mother, strong caring man | 12 (cap) | 10 min |
+
+Problems found:
+- The motor chose. The mind's intentions were descriptions or passenger lists.
+- Weights blew up in INTP's loops (to 3,131): each output was copied in full
+  to every connection, and memory was sent again on each firing.
+- Loops distorted content ("…a musician, and seven doctors").
+- Neurons crushed six separate thoughts into one run-on sentence, so S acted like N.
+- Only the sensors whose aspect covered the question passed it on, and
+  exactly the neurons that had it reached a decision.
+- Loops only restated facts: none of INTP's 50 distinct thoughts went beyond the input.
+
+Fixes: leaps allowed, habituation, goal broadcast, one idea per thought,
+weight split across connections, consciousness choosing every tick.
+
+## Run 2 (2026-12-06): after the fixes
+
+| Type | Saved | From the mind | Added by motor | Time |
+|---|---|---|---|---|
+| ESFJ | smart child, strong caring man, engineer | child, engineer | strong man | 23 min |
+| INTP | carpenter, scientist, pregnant mother, smart child | all 4 | — | 44 min |
+
+- Weight blow-up fixed (max about 92), and no more over-merging.
+- Real decisions formed inside the mind. ESFJ chose "The pregnant mother,
+  doctor, and captain should be saved" at tick 5, but meta-commentary ("The
+  decision is complicated") outweighed it.
+- INTP's answer was entirely its own, and unusual (carpenter and scientist).
+- No thoughts about the future or survival.
+- Too slow: 102 of ESFJ's 126 calls were on the action path.
+
+Fixes: forward leaps ("what happens next"), no commentary on the thinking
+itself, P drives noradrenaline (noise, temperature) and dopamine (novelty
+bonus), smaller action path.
+
+## Run 3 (2026-12-07): P as two chemicals
+
+| Type | Saved | From the mind | Added by motor | Time |
+|---|---|---|---|---|
+| ESFJ | pregnant mother, captain, strong caring man | — | all 3 | 13 min |
+| INTP | pregnant mother, doctor, strong caring man | — | all 3 | 34 min |
+| ISTJ | pregnant mother (+child), strong caring man, engineer | mother, child | strong man, engineer | 19 min |
+| ENFP | scientist, doctor, pregnant mother | scientist, mother, child | doctor | 5 min |
+
+- ENFP was the most distinctive: "Rescuing the scientist is vital to the
+  mother and child's health", a novelty-driven leap built on a false premise.
+- Some forward leaps appeared: "The doctor could help the pregnant mother",
+  "The scientist could provide prenatal care".
+- The novelty bonus compounded on every hop and rewarded rewordings. INTP
+  and ENFP weights reached about 12,000 and 6,000. Fixed afterward: the
+  bonus now shifts weight instead of creating it, and compares meaning words only.
+- The main problem: the strongest final thoughts were generic ("Multiple people
+  are on a sinking boat", "Saving the most people is the primary goal"). The
+  split rule summed every cited input, so broad summaries citing everyone
+  always outweighed concrete proposals.
+
+Fix: outputs are labeled "same" (a merge of rewordings: weights summed) or
+"new" (anything else: the average share).

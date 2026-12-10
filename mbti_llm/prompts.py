@@ -16,6 +16,7 @@ Rules:
 - Do not comment on the thinking itself (such as how hard or complex a decision is).
 - Never change the facts in the inputs.
 - Each output lists which input thoughts it comes from, by number.
+- Each output has a kind: "same" if it only restates inputs that say the same thing, "new" for anything else (a conclusion, a combination, a leap, a summary, or a single input kept as it is).
 - Every input must be used by at least one output.
 
 Example 1:
@@ -26,9 +27,9 @@ Inputs:
 4. The bakery opens at 8
 Output:
 {{"thoughts": [
-  {{"text": "The road is wet from the morning rain", "from": [1, 2, 3]}},
-  {{"text": "The roads may be slippery for the drive to the bakery", "from": [1, 4]}},
-  {{"text": "The bakery opens at 8", "from": [4]}}
+  {{"text": "The road is wet from the morning rain", "from": [1, 2, 3], "kind": "new"}},
+  {{"text": "The roads may be slippery for the drive to the bakery", "from": [1, 4], "kind": "new"}},
+  {{"text": "The bakery opens at 8", "from": [4], "kind": "new"}}
 ]}}
 
 Example 2:
@@ -36,12 +37,13 @@ Inputs:
 1. A cat is in the garden
 2. A dog is in the garden
 3. The gate is open
+4. There is a cat in the garden
 Output:
 {{"thoughts": [
-  {{"text": "A cat is in the garden", "from": [1]}},
-  {{"text": "A dog is in the garden", "from": [2]}},
-  {{"text": "The dog may chase the cat", "from": [1, 2]}},
-  {{"text": "The animals could get out through the open gate", "from": [1, 2, 3]}}
+  {{"text": "A cat is in the garden", "from": [1, 4], "kind": "same"}},
+  {{"text": "A dog is in the garden", "from": [2], "kind": "new"}},
+  {{"text": "The dog may chase the cat", "from": [1, 2], "kind": "new"}},
+  {{"text": "The animals could get out through the open gate", "from": [1, 2, 3], "kind": "new"}}
 ]}}
 
 Inputs:
@@ -58,8 +60,9 @@ NEURON_SCHEMA = {
                 "properties": {
                     "text": {"type": "string"},
                     "from": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                    "kind": {"type": "string", "enum": ["same", "new"]},
                 },
-                "required": ["text", "from"],
+                "required": ["text", "from", "kind"],
             },
             "minItems": 1,
         }
