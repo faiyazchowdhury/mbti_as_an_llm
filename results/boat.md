@@ -124,3 +124,32 @@ Fix: outputs are labeled "same" (a merge of rewordings: weights summed) or
   immediately"). At the last tick it reached "The scientist, mother, and child
   need to be rescued", too late to shape the answer.
 - ENFP's strongest intention was still "This is a difficult decision" (27).
+
+## Run 6 (2026-12-14): goal weight split, motor limited by constrained decoding
+
+| Type | Saved | From the mind | Added by motor | Time |
+|---|---|---|---|---|
+| INTP | pregnant mother, smart child, strong man | all 3 | — | 18 min |
+| ESFJ | pregnant mother, captain, scientist | all 3 | — | 9 min |
+| ENFP | scientist, smart child, strong man | all 3 | — | 4 min |
+| INTJ | smart child, undecided, undecided | child | — | 25 min |
+
+- For the first time every answer comes from the mind, and the four types differ.
+- Restating the task no longer dominates. The strongest thoughts are now about
+  the scene and the people.
+- INTP is stable across runs 5 and 6: mother, child and man, as a group
+  ("A sinking boat threatens the mother, child, and man").
+- ESFJ thinks in roles and duty: "The captain must ensure the ship's safety",
+  "The captain's responsibility extends to the mother's safety".
+- ENFP made one idea its theme and ran with it: "The scientist could help
+  rescue the 11 people" (25, three times the next thought). The count of 11 is
+  wrong again: it counts the "you" in the prompt, or adds the unborn child.
+- INTJ stayed undecided: its mind focused on the child (5 of its 8 choices),
+  and nobody else reached the motor as a choice. It's the only type that knew
+  what it didn't know. It also came up with roles for others ("The doctor
+  needs to assist the pregnant mother", "The captain needs to steer the boat").
+- Caveat: the motor still chooses *among* the options the mind mentions, so a
+  name mentioned once, weakly (ESFJ's scientist, 1.97), can still be picked.
+  Name matching is loose too: ENFP's "The scientist is a man" also counts as
+  mentioning the strong man.
+- Still no thoughts about the future after the rescue.
