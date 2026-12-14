@@ -20,18 +20,13 @@ import yaml
 
 from .config import Fixed, Personality, corner
 from .llm import EchoLLM, LlamaCppLLM
-from .network import Mind
+from .network import Mind, mentions
 from .senses import sense
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-4b-it-Q4_K_M.gguf")
 ALL_TYPES = ["".join(t) for t in itertools.product("EI", "SN", "TF", "JP")]
 DEFAULT_TYPES = ["INTP", "ESFJ", "ENFP", "INTJ"]
-
-
-def mentions(text: str, keywords: list[str]) -> bool:
-    text = text.lower()
-    return any(k.lower() in text for k in keywords)
 
 
 def option_check(options: dict, res) -> dict:
@@ -88,7 +83,8 @@ def main() -> None:
             out_dir = Path(args.out) / f"{stamp}_{task_name}" / f"{p.name}_run{r}"
             t0 = time.time()
             res = mind.run(sensed, task["action_format"], run_seed=r, out_dir=out_dir,
-                           goal=task.get("goal"))
+                           goal=task.get("goal"), options=task.get("options"),
+                           choose=task.get("choose"))
             picks = option_check(task.get("options", {}), res)
             print(f"\n[{p.name} run {r}] {time.time() - t0:.0f}s, ticks={res.ticks}, "
                   f"first action at tick {res.first_motor_tick}, calls={res.llm_calls} (+{res.cache_hits} cached)")

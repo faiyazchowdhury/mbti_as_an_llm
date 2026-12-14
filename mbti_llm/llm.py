@@ -98,6 +98,10 @@ class EchoLLM(LLM):
         props = schema.get("properties", {})
         tail = prompt.rsplit("Inputs:", 1)[-1] if "Inputs:" in prompt else prompt.rsplit("strongest first:", 1)[-1]
         lines = [l for l in tail.splitlines() if l[:1].isdigit() and ". " in l]
+        if "choices" in props:
+            allowed = [c for c in props["choices"]["items"]["enum"] if c != "undecided"]
+            n = props["choices"]["minItems"]
+            return {"choices": (allowed + ["undecided"] * n)[:n], "reason": lines[0].split(". ", 1)[1] if lines else ""}
         if "reply" in props:
             return {"reply": " / ".join(l.split(". ", 1)[1] for l in lines[:3])}
         if "observations" in props:

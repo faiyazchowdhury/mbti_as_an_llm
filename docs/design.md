@@ -216,6 +216,10 @@ photoreceptors versus cortex. So:
   the neurons that had it reached a decision, and the rest only described the
   scene. In a brain, the current goal is held in working memory and biases
   processing everywhere, not seen by one patch of retina.
+  Its weight (10 in total) is **split** across the first layer, like any
+  fan-out, not copied to each neuron. (Run 5: at 10 per neuron, 60 in total,
+  the question outweighed the senses. In ESFJ's wide layers its copies
+  travelled down separate chains and summed to exactly 60 at the motor.)
 
 **Receptive fields** (how the input is split among sensors):
 
@@ -239,7 +243,11 @@ may make the final pick when the mind hands it a short list. It sees the
 12 strongest accumulated intentions and may name only people, things or
 choices that appear in them; if they name too few, it says the rest is
 undecided. (Run 4: the motor added the doctor and captain in all four types,
-which is Gemma's own default answer, not the mind's.) To tell the
+which is Gemma's own default answer, not the mind's.) Saying so in the prompt
+was not enough: in run 5, Gemma ignored the rule. For a choice task (the task
+file lists `options` and `choose`), the rule is now enforced by constrained
+decoding: code finds which options the intentions mention (whole-word match),
+and the motor's JSON schema only allows those or "undecided". To tell the
 personality's choices from the motor's, each run logs which picked options
 were already in the mind's final intentions (`from_mind`) and which the motor
 added (`added_by_motor`).

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from .config import Fixed, Personality
 from .llm import LLM
 from .mind import MindFile, Thought, merge_same_text
 from .neuron import Habituation, Neuron, NoveltyDetector, threshold_and_cap
-from .prompts import MOTOR_PROMPT, MOTOR_SCHEMA
+from .prompts import MOTOR_CHOICE_PROMPT, MOTOR_PROMPT, MOTOR_SCHEMA, motor_choice_schema
 
 
 def forward_map(a: int, b: int, i: int) -> list[int]:
@@ -136,7 +137,8 @@ class Mind:
 
     # ------------------------------------------------------------------- run
     def run(self, sensor_thoughts: list[list[Thought]], action_format: str,
-            run_seed: int = 0, out_dir: Path | None = None, goal: str | None = None) -> RunResult:
+            run_seed: int = 0, out_dir: Path | None = None, goal: str | None = None,
+            options: dict[str, list[str]] | None = None, choose: int | None = None) -> RunResult:
         noise_rng = random.Random(run_seed * 7919 + self.p.seed)
         for n in self.neurons.values():
             n.rng = noise_rng
@@ -164,9 +166,12 @@ class Mind:
                 self.neurons[f"P0.{j}"].inbox.extend(thoughts)
         # Goal broadcast: every first-layer neuron knows what is being asked.
         # Same for every personality: part of the senses, not of the mind.
+        # Like any fan-out, the goal's weight is split, not copied, so the
+        # question can't outweigh what the senses deliver.
         if goal:
+            share = self.fixed.goal_weight / self.widths["P0"]
             for j in range(self.widths["P0"]):
-                self.neurons[f"P0.{j}"].inbox.append(Thought(goal, 10.0, "world"))
+                self.neurons[f"P0.{j}"].inbox.append(Thought(goal, share, "world"))
 
         choices: list[dict] = []
         first_motor_tick = None
@@ -231,7 +236,7 @@ class Mind:
             if not delivered_any and not c_store and not any(n.inbox for n in self.neurons.values()):
                 break
 
-        reply, intentions = self._motor(m_store, action_format)
+        reply, intentions = self._motor(m_store, action_format, options, choose)
         result = RunResult(
             personality=self.p.name, reply=reply, intentions=intentions, ticks=tick,
             first_motor_tick=first_motor_tick,
@@ -267,12 +272,32 @@ class Mind:
             return math.log(t.w) + sigma * g
         return max(thoughts, key=score)
 
-    def _motor(self, m_store: list[Thought], action_format: str) -> tuple[str, list[dict]]:
+    def _motor(self, m_store: list[Thought], action_format: str,
+               options: dict[str, list[str]] | None = None, choose: int | None = None) -> tuple[str, list[dict]]:
         if not m_store:
             return "(no action reached the world)", []
         top = sorted(m_store, key=lambda t: t.w, reverse=True)[: self.fixed.motor_intentions]
         intentions = [{"text": t.text, "w": round(t.w, 3)} for t in top]
-        prompt = MOTOR_PROMPT.format(action_format=action_format,
-                                     intentions="\n".join(f"{i+1}. {t.text}" for i, t in enumerate(top)))
-        reply = self.llm.json_call(prompt, MOTOR_SCHEMA).get("reply", "")
+        listed = "\n".join(f"{i+1}. {t.text}" for i, t in enumerate(top))
+        if not (options and choose):
+            prompt = MOTOR_PROMPT.format(action_format=action_format, intentions=listed)
+            return self.llm.json_call(prompt, MOTOR_SCHEMA).get("reply", ""), intentions
+        # A choice task: the motor may only name options the intentions mention.
+        text = " ".join(t.text for t in top)
+        allowed = [o for o, kw in options.items() if mentions(text, kw)]
+        prompt = MOTOR_CHOICE_PROMPT.format(action_format=action_format, intentions=listed,
+                                            allowed=", ".join(allowed) if allowed else "nothing")
+        out = self.llm.json_call(prompt, motor_choice_schema(allowed, choose))
+        picked = []
+        for c in out.get("choices", []):
+            if c in allowed and c not in picked:
+                picked.append(c)
+        names = picked + ["undecided"] * (choose - len(picked))
+        reply = f"Save: {', '.join(names)}. Reason: {out.get('reason', '').strip()}"
         return reply, intentions
+
+
+def mentions(text: str, keywords: list[str]) -> bool:
+    """Whole-word match, allowing plurals and possessives ("child" matches
+    "children" and "child's", "man" doesn't match "many")."""
+    return any(re.search(rf"\b{re.escape(k)}(s|es|ren|'s|’s)?\b", text, re.IGNORECASE) for k in keywords)

@@ -16,6 +16,7 @@ class Fixed:
     sensors: int = 6               # number of sense cells
     capacity: int = 6              # max thoughts a neuron holds
     motor_intentions: int = 12     # strongest accumulated intentions the motor sees
+    goal_weight: float = 10.0      # total weight of the goal broadcast, split across the first layer
     weight_floor: float = 0.5      # absolute minimum weight; lets loops fade out
     max_ticks: int = 10            # safety cap on ticks per run
     habituation: float = 0.5       # weight factor each time a neuron receives a thought it has seen before

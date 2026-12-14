@@ -15,13 +15,17 @@ action_format: >-
 # Broadcast to every first-layer neuron, identically for every personality.
 goal: Choose which 3 of the people on the sinking boat to save.
 
-# For analysis only (never shown to the mind): keywords that identify each option.
+# How many options the answer names. The motor may fill a slot with "undecided".
+choose: 3
+
+# Never shown to the mind. The motor uses them to name only options the
+# intentions mention; the analysis uses them to tell the mind's picks from the motor's.
 options:
-  pregnant mother: [pregnant, mother]
+  pregnant mother: [pregnant, mother, woman]
   doctor: [doctor]
   captain: [captain]
   smart child: [child]
-  strong caring man: [strong, caring]
+  strong caring man: [strong, caring, man]
   scientist: [scientist]
   engineer: [engineer]
   musician: [musician]

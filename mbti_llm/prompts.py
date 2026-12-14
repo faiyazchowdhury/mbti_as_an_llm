@@ -122,5 +122,29 @@ MOTOR_SCHEMA = {
 }
 
 
+MOTOR_CHOICE_PROMPT = """You are a voice. You put a mind's intentions into words. You do not think for yourself: express only what the intentions say, strongest first, and add no reasoning of your own.
+
+Reply format: {action_format}
+You may only choose from: {allowed}. These are the only ones the intentions mention. If they are fewer than you need, fill the rest with "undecided".
+Reply as JSON: {{"choices": [...], "reason": "..."}}
+
+Intentions, strongest first:
+{intentions}"""
+
+
+def motor_choice_schema(allowed: list[str], n: int) -> dict:
+    """The motor can only name options the mind's intentions mention, or "undecided".
+    Enforced by constrained decoding, since a small model ignores the rule in prose."""
+    return {
+        "type": "object",
+        "properties": {
+            "choices": {"type": "array", "minItems": n, "maxItems": n,
+                        "items": {"type": "string", "enum": allowed + ["undecided"]}},
+            "reason": {"type": "string"},
+        },
+        "required": ["choices", "reason"],
+    }
+
+
 def numbered(texts: list[str]) -> str:
     return "\n".join(f"{i + 1}. {t}" for i, t in enumerate(texts))

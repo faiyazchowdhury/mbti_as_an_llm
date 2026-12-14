@@ -152,3 +152,46 @@ def test_types_get_their_own_wiring():
     assert corner("INTP").seed != corner("INTJ").seed
     assert corner("INTP").seed == corner("intp").seed
     assert Mind(corner("INTP"), llm).wiring_summary() != Mind(corner("INTJ"), llm).wiring_summary()
+
+
+def test_mentions_whole_words():
+    from mbti_llm.network import mentions
+    assert mentions("The man could help", ["man"])
+    assert not mentions("Many people are on the boat", ["man"])
+    assert not mentions("The woman is pregnant", ["man"])
+    assert mentions("The children are scared", ["child"])
+    assert mentions("The child's mind", ["child"])
+
+
+class _CheatingMotor(EchoLLM):
+    """Ignores the allowed list, like a small model ignoring a prose rule."""
+    def _generate(self, prompt, schema, temperature, seed):
+        if "choices" in schema.get("properties", {}):
+            return {"choices": ["captain", "doctor", "doctor"], "reason": "r"}
+        return super()._generate(prompt, schema, temperature, seed)
+
+
+def test_motor_names_only_options_the_mind_mentions():
+    options = {"doctor": ["doctor"], "captain": ["captain"], "child": ["child"]}
+    mind = Mind(corner("ESTJ"), _CheatingMotor(cache_path=None))
+    reply, _ = mind._motor([Thought("The doctor must be saved", 5.0, "self")], "Name 3.", options, 3)
+    assert reply.startswith("Save: doctor, undecided, undecided.")
+    reply, _ = Mind(corner("ESTJ"), EchoLLM(cache_path=None))._motor(
+        [Thought("Save the child and the doctor", 5.0, "self")], "Name 3.", options, 3)
+    assert reply.startswith("Save: doctor, child, undecided.")
+
+
+def test_goal_weight_is_split_across_the_first_layer():
+    fixed = Fixed()
+    mind = Mind(corner("ESTJ"), EchoLLM(cache_path=None), fixed)
+    seen = []
+    for n in mind.neurons.values():
+        if n.name.startswith("P0"):
+            orig = n.fire
+            def spy(*a, _n=n, _orig=orig, **k):
+                seen.extend(t.w for t in _n.inbox if t.text == "Pick 3")
+                return _orig(*a, **k)
+            n.fire = spy
+    mind.run([[]] * fixed.sensors, "x", goal="Pick 3")
+    assert len(seen) == mind.widths["P0"]
+    assert abs(sum(seen) - fixed.goal_weight) < 1e-9
