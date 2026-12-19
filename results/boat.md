@@ -153,3 +153,24 @@ Fix: outputs are labeled "same" (a merge of rewordings: weights summed) or
   Name matching is loose too: ENFP's "The scientist is a man" also counts as
   mentioning the strong man.
 - Still no thoughts about the future after the rescue.
+
+## Run 7 (2026-12-19): motor needs 10% of the intention weight
+
+The minds were identical to run 6: same seeds and same prompts, so every
+neuron call came from the cache. Only the motor changed (one new call per
+type), so this run isolates the motor rule.
+
+| Type | Saved | Option support (share of intention weight) | Time |
+|---|---|---|---|
+| INTP | pregnant mother, smart child, strong man | mother 59%, child 54%, man 54% | cached |
+| ESFJ | pregnant mother, captain, undecided | mother 23%, captain 15%, scientist 4% (dropped) | 13 s |
+| ENFP | scientist, smart child, strong man | scientist 100%, man 20%, mother 12%, child 12% | 11 s |
+| INTJ | smart child, captain, doctor | child 65%, captain 17%, doctor 12%, mother 7% (dropped) | 11 s |
+
+- Nothing was added by the motor, and nothing weak got through.
+- ESFJ now honestly says it decided on only two people. INTJ now gives a full
+  answer that follows its mind's weights.
+- ENFP had a choice between the mother and the child, both at 12%. The motor
+  picked the child. That tie-break is still the motor's.
+- To see variation in the minds themselves, the next run needs new seeds
+  (`--runs 3`) or a changed mind.
