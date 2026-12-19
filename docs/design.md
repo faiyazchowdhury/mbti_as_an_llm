@@ -247,7 +247,12 @@ which is Gemma's own default answer, not the mind's.) Saying so in the prompt
 was not enough: in run 5, Gemma ignored the rule. For a choice task (the task
 file lists `options` and `choose`), the rule is now enforced by constrained
 decoding: code finds which options the intentions mention (whole-word match),
-and the motor's JSON schema only allows those or "undecided". To tell the
+and the motor's JSON schema only allows those or "undecided". An option
+counts only if the intentions that mention it carry at least 10% of the
+intentions' total weight (`motor_min_share`); allowed options are listed
+strongest first, and each run records every option's share
+(`option_support`). (Run 6: ESFJ's scientist was mentioned once at 4% of the
+weight and still picked.) To tell the
 personality's choices from the motor's, each run logs which picked options
 were already in the mind's final intentions (`from_mind`) and which the motor
 added (`added_by_motor`).

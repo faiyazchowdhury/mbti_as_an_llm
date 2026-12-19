@@ -195,3 +195,14 @@ def test_goal_weight_is_split_across_the_first_layer():
     mind.run([[]] * fixed.sensors, "x", goal="Pick 3")
     assert len(seen) == mind.widths["P0"]
     assert abs(sum(seen) - fixed.goal_weight) < 1e-9
+
+
+def test_motor_ignores_weakly_mentioned_options():
+    options = {"doctor": ["doctor"], "captain": ["captain"], "scientist": ["scientist"]}
+    mind = Mind(corner("ESTJ"), EchoLLM(cache_path=None))
+    thoughts = [Thought("The doctor must be saved", 10.0, "self"),
+                Thought("The captain steers the boat", 5.0, "self"),
+                Thought("A scientist might help", 0.6, "self")]   # under 10% of the weight
+    reply, _ = mind._motor(thoughts, "Name 3.", options, 3)
+    assert reply.startswith("Save: doctor, captain, undecided.")
+    assert mind.last_support["scientist"] < mind.fixed.motor_min_share

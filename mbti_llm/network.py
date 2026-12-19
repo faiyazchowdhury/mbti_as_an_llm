@@ -51,6 +51,7 @@ class RunResult:
     choices: list[dict] = field(default_factory=list)
     merge_stats: dict = field(default_factory=dict)
     wiring: dict = field(default_factory=dict)
+    option_support: dict = field(default_factory=dict)  # each option's share of the motor's intention weight
 
 
 class Mind:
@@ -243,6 +244,7 @@ class Mind:
             llm_calls=self.llm.calls - calls0, cache_hits=self.llm.cache_hits - hits0,
             llm_seconds=round(self.llm.seconds - secs0, 1), choices=choices,
             merge_stats=self._merge_stats(), wiring=self.wiring_summary(),
+            option_support=self.last_support,
         )
         if out_dir is not None:
             out_dir.mkdir(parents=True, exist_ok=True)
@@ -274,6 +276,7 @@ class Mind:
 
     def _motor(self, m_store: list[Thought], action_format: str,
                options: dict[str, list[str]] | None = None, choose: int | None = None) -> tuple[str, list[dict]]:
+        self.last_support = {}
         if not m_store:
             return "(no action reached the world)", []
         top = sorted(m_store, key=lambda t: t.w, reverse=True)[: self.fixed.motor_intentions]
@@ -282,9 +285,14 @@ class Mind:
         if not (options and choose):
             prompt = MOTOR_PROMPT.format(action_format=action_format, intentions=listed)
             return self.llm.json_call(prompt, MOTOR_SCHEMA).get("reply", ""), intentions
-        # A choice task: the motor may only name options the intentions mention.
-        text = " ".join(t.text for t in top)
-        allowed = [o for o, kw in options.items() if mentions(text, kw)]
+        # A choice task: the motor may only name options that carry a real share
+        # of the mind's intention weight, strongest first. A name mentioned once,
+        # weakly, is noise, not a decision.
+        total = sum(t.w for t in top)
+        support = {o: sum(t.w for t in top if mentions(t.text, kw)) for o, kw in options.items()}
+        allowed = sorted((o for o in options if support[o] >= self.fixed.motor_min_share * total),
+                         key=lambda o: -support[o])
+        self.last_support = {o: round(w / total, 3) for o, w in support.items() if w > 0}
         prompt = MOTOR_CHOICE_PROMPT.format(action_format=action_format, intentions=listed,
                                             allowed=", ".join(allowed) if allowed else "nothing")
         out = self.llm.json_call(prompt, motor_choice_schema(allowed, choose))

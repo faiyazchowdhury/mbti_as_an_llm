@@ -94,7 +94,8 @@ def main() -> None:
             if picks:
                 print(f"   picked: {picks['picked']}  | from the mind: {picks['from_mind']}"
                       f"  | added by motor: {picks['added_by_motor']}")
-            summary.append({"personality": p.name, "run": r, "reply": res.reply, **picks,
+                print(f"   option support: {res.option_support}")
+            summary.append({"personality": p.name, "run": r, "reply": res.reply, **picks, "option_support": res.option_support,
                             "ticks": res.ticks, "first_motor_tick": res.first_motor_tick,
                             "llm_calls": res.llm_calls})
     out = Path(args.out) / f"{stamp}_{task_name}" / "summary.json"
