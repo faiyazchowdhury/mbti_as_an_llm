@@ -228,3 +228,19 @@ Runs take minutes instead of an hour and a half.
   threshold), and through 7 layers that funnels everything to one idea.
 - Every type is drawn to the scientist who cannot swim. It's the most vivid
   fact in the senses, and 1B treats "cannot swim" as a reason to save him.
+
+## Run 11 (2026-12-30): F keeps 3 lines, T keeps 10
+
+| Type | Saved |
+|---|---|
+| INTP | pregnant mother, undecided, undecided |
+| ESFJ | scientist, pregnant mother, undecided |
+| ENFP | undecided ×3 |
+| INTJ | pregnant mother, strong man, scientist |
+
+- No F mind collapses to one thought any more.
+- ENFP stayed abstract ("The most vulnerable individuals require extra
+  protection") and never named anyone.
+- INTJ mixed people up: "the carpenter's strength and caring".
+- The scientist who "cannot swim" still pulls on every type. Moved on to a
+  clearer prompt: see results/island.md.
