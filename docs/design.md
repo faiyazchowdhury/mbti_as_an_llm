@@ -411,6 +411,46 @@ and loops run longer.
 | Decay | Per neuron or global | (no letter) | |
 | Fixed | Capacity per neuron, sensor count, all prompts | | |
 
+### Many small neurons (from run 8)
+
+The goal is divide and conquer: many fast, simple neurons rather than a few
+slow, deep ones. Dumber neurons are fine. Agreement between them (merged
+thoughts add up) is what should win, and P's novelty bonus gives rare ideas a
+chance.
+
+| Setting | Before | Now |
+|---|---|---|
+| Perception layers | 3 | 7 |
+| S widths | 6, 6, 6 | 8 in every layer |
+| N widths | 6, 3, 1 (a funnel) | 8, 4, 2, 4, 8, 4, 2 (an hourglass) |
+| Model | Gemma 3 4B, about 11 s a call | Gemma 3 1B, about 3 s a call |
+| Neuron output | JSON with a kind per thought | Plain lines, most important first, each ending in its input numbers, e.g. `The dog may chase the cat [1, 2]`; at most 3 |
+| Thoughts held per neuron | 6 | 3 |
+| Tick cap | 10 | 24 |
+| Decay | 20% per tick | 10% per tick |
+
+- **N as an hourglass.** A strict funnel ends in one neuron that has to carry
+  everything. Compress, expand, compress is closer to an autoencoder, and to
+  the retina squeezing through the optic nerve before the cortex fans it out.
+  Compressing finds a principle; expanding applies it back to the details.
+- **I is a whole-path chance.** `p_I` is now the chance that a thought gets
+  looped back at least once on its way through. Each connection's share is
+  `1 - (1 - p_I)^(1/depth)`. At 35% per connection, 7 layers left a thought
+  only 5% chance of getting through unlooped (0.65^7), and in the offline test
+  INTP and INTJ never acted. I is now 0.73, the old 3-layer network's value
+  (1 - 0.65^3), which works out to about 17% per connection at 7 layers.
+- **Code does the bookkeeping, not the model.** JSON took half of 1B's time,
+  and 1B labelled unrelated thoughts as "same", which added up their weights.
+  Now code decides: a cited input counts only if it shares a meaning word with
+  the line (if none does, a pure leap keeps its citations), and a line is
+  "same" only if its inputs agree with each other and with it by word overlap
+  (`merge_overlap` 0.5). Everything else is "new" and averages; restating the
+  task needs no category of its own, because "new" already can't build weight.
+- **F also reads only the top line.** Each neuron writes its lines most
+  important first. An F neuron keeps only the first one (`top_lines` 1); the
+  rest are dropped with their weight. T keeps all of them. The 60% threshold
+  stays as well. The order is the small model's own judgement of importance.
+
 ## 7. A personality is a config
 
 ```yaml

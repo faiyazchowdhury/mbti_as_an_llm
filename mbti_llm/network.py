@@ -4,7 +4,8 @@
 
 Perception widths come from `personality.layers` (N narrows them); the action
 path mirrors them. Every forward connection is drawn once from the wiring seed
-and, with probability p_I, redirected to a random earlier neuron (I).
+and some are redirected to a random earlier neuron (I): p_I is the chance a
+thought gets looped back at least once along its whole path.
 Consciousness is plain code: it adds P's noise and acts on the strongest thought.
 The action path has a fixed, small width (Fixed.action_layers) to keep runs fast.
 """
@@ -106,11 +107,17 @@ class Mind:
         eligible = [(src, i) for src, targets in forward.items() for i in range(len(targets))
                     if src.split(".")[0] != "C"
                     and any(self.order[l] < self.order[src.split(".")[0]] for l in self.neuron_layers)]
-        # p_I is each connection's chance of looping back. The network is small, so
-        # we draw exactly round(p_I x eligible) loops (at least one when p_I > 0)
+        # The network is small, so we draw exactly round(share x eligible) loops
+        # (at least one when p_I > 0)
         # and pick which ones at random: luck changes where the loops are, not
         # whether an I type has any.
-        k = 0 if self.p.p_I <= 0 else max(1, round(self.p.p_I * len(eligible)))
+        # p_I is the chance a thought gets looped back at least once on its way
+        # through. With `depth` layers that can loop, each connection's share is
+        # 1 - (1 - p_I)^(1/depth), so I means the same at any depth.
+        depth = max(1, len(self.neuron_layers) - 1)
+        per_edge = 1 - (1 - min(self.p.p_I, 1.0)) ** (1 / depth)
+        self.loop_share = per_edge
+        k = 0 if self.p.p_I <= 0 else max(1, round(per_edge * len(eligible)))
         rng.shuffle(eligible)
         fwd_left = {}
         for src, targets in forward.items():

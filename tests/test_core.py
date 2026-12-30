@@ -206,3 +206,52 @@ def test_motor_ignores_weakly_mentioned_options():
     reply, _ = mind._motor(thoughts, "Name 3.", options, 3)
     assert reply.startswith("Save: doctor, captain, undecided.")
     assert mind.last_support["scientist"] < mind.fixed.motor_min_share
+
+
+def test_parse_plain_lines():
+    from mbti_llm.neuron import parse_lines
+    text = "1. The dog may chase the cat [1, 2]\n- A cat is in the garden (from 1 and 4).\nNo citation here\nOut of range [9]"
+    assert parse_lines(text, 4) == [("The dog may chase the cat", [0, 1]), ("A cat is in the garden", [0, 3])]
+
+
+def test_code_decides_same_vs_new():
+    from mbti_llm.neuron import output_kind
+    cats = [Thought("A cat is in the garden", 1.0, "world"), Thought("There is a cat in the garden", 1.0, "world")]
+    mixed = [Thought("The doctor is on the boat", 1.0, "world"), Thought("A child is crying", 1.0, "world")]
+    assert output_kind("A cat is in the garden", cats, 0.5) == "same"
+    assert output_kind("The doctor is on the boat and a child is crying", mixed, 0.5) == "new"
+    assert output_kind("A cat is in the garden", cats[:1], 0.5) == "new"
+
+
+class _Lines(EchoLLM):
+    def _generate(self, prompt, schema, temperature, seed):
+        if schema.get("text"):
+            return {"text": "Most important [1]\nSecond [2]\nThird [3]"}
+        return super()._generate(prompt, schema, temperature, seed)
+
+
+def test_F_keeps_only_the_top_line():
+    from mbti_llm.neuron import Neuron
+    fixed = Fixed()
+    inputs = [Thought(f"input {i}", 5.0, "world") for i in range(3)]
+    for top, expect in [(0, {"Most important", "Second", "Third"}), (1, {"Most important"})]:
+        n = Neuron("P0.0", _Lines(cache_path=None), Personality(top_lines=top, threshold=0.0), fixed, random.Random(0))
+        n.inbox = list(inputs)
+        assert {t.text for t in n.fire()} == expect
+
+
+def test_I_is_a_whole_path_chance():
+    llm = EchoLLM(cache_path=None)
+    deep = Mind(Personality(p_I=0.73, layers=[8] * 7), llm)
+    shallow = Mind(Personality(p_I=0.73, layers=[6, 6, 6]), llm)
+    for m, depth in [(deep, 7), (shallow, 3)]:
+        assert abs(1 - (1 - m.loop_share) ** depth - 0.73) < 1e-9
+    assert deep.loop_share < shallow.loop_share
+
+
+def test_untrustworthy_citations_are_trimmed():
+    from mbti_llm.neuron import trusted_cites
+    ins = [Thought("The scientist cannot swim", 1, "world"), Thought("The boat is sinking", 1, "world"),
+           Thought("A doctor is on board", 1, "world")]
+    assert trusted_cites("The scientist cannot swim", [0, 1, 2], ins) == [0]
+    assert trusted_cites("Help will come soon", [1, 2], ins) == [1, 2]   # a pure leap keeps its citations

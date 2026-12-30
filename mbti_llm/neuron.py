@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import math
 import random
+import re
 
 from .config import Fixed, Personality
 from .llm import LLM
 from .mind import Thought, merge_same_text
-from .prompts import NEURON_PROMPT, neuron_schema, numbered
+from .prompts import NEURON_PROMPT, numbered
 
 
 STOPWORDS = frozenset("""
@@ -148,6 +149,46 @@ def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
     return merge_same_text(result)
 
 
+LINE = re.compile(r"^(.*?)\s*[\[(]\s*(?:from|inputs?)?\s*:?\s*(\d+(?:\s*(?:,|and|&)\s*\d+)*)\s*[\])]\s*[.]?\s*$", re.I)
+
+
+def parse_lines(text: str, n_inputs: int) -> list[tuple[str, list[int]]]:
+    """'The dog may chase the cat [1, 2]' -> ('The dog may chase the cat', [0, 1]).
+    Lines without a usable citation are skipped: their weight can't be set."""
+    out = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s*", "", line).strip()
+        m = LINE.match(line)
+        if not m:
+            continue
+        cites = sorted({int(c) - 1 for c in re.findall(r"\d+", m.group(2)) if 0 < int(c) <= n_inputs})
+        body = m.group(1).strip().rstrip(".:,-").strip()[:160]
+        if cites and body:
+            out.append((body, cites))
+    return out
+
+
+def trusted_cites(text: str, cites: list[int], inputs: list[Thought]) -> list[int]:
+    """Keep the cited inputs the line actually draws on (shared meaning words).
+    If none share a word (a pure leap), keep the model's citations as given."""
+    w = words(text)
+    kept = [i for i in cites if w & words(inputs[i].text)]
+    return kept or cites
+
+
+def output_kind(text: str, cited: list[Thought], overlap: float) -> str:
+    """'same' if its (two or more) inputs say the same thing, and so does the line, by word
+    overlap; otherwise 'new'. Restating the task needs no category of its own:
+    'new' already averages, so repeating the question can't build weight."""
+    if len(cited) < 2:
+        return "new"
+    ws = [words(t.text) for t in cited]
+    # The inputs must say the same thing as each other (not just each share a
+    # word with a line that combines them), and the line must say it too.
+    agree = all(jaccard(a, b) >= overlap for i, a in enumerate(ws) for b in ws[i + 1:])
+    return "same" if agree and all(jaccard(words(text), w) >= overlap for w in ws) else "new"
+
+
 def add_noise(thoughts: list[Thought], sigma: float, rng: random.Random) -> list[Thought]:
     """Multiplicative noise, so it stays proportional whatever the weight scale."""
     if sigma <= 0:
@@ -185,16 +226,21 @@ class Neuron:
             return []
         prompt = NEURON_PROMPT.format(inputs=numbered([t.text for t in inputs]), max_out=self.fixed.max_outputs)
         temperature = self.fixed.ne_temperature_per_P * self.p.P
-        reply = self.llm.json_call(prompt, neuron_schema(self.fixed.max_outputs), temperature=temperature, seed=call_seed)
-        raw = []
-        for item in reply.get("thoughts", []):
-            try:
-                cites = [int(c) - 1 for c in item.get("from", [])]
-            except (TypeError, ValueError):
-                continue
-            kind = item.get("kind") if item.get("kind") in ("same", "task") else "new"
-            raw.append((str(item.get("text", "")), cites, kind))
+        text = self.llm.text_call(prompt, temperature=temperature, seed=call_seed,
+                                  max_tokens=self.fixed.neuron_max_tokens)
+        raw = parse_lines(text, len(inputs))[: self.fixed.max_outputs]
+        # Code, not the LLM, checks the bookkeeping: a cited input counts only if it
+        # shares a meaning word with the line (small models cite almost at random),
+        # and code decides whether a line merely restates its inputs.
+        raw = [(t, trusted_cites(t, c, inputs)) for t, c in raw]
+        raw = [(t, c, output_kind(t, [inputs[i] for i in c], self.fixed.merge_overlap)) for t, c in raw]
+        # F: care only about the most important lines. The rest are dropped with
+        # their weight (their inputs still count as used, so they don't pass through).
+        keep = len(raw) if self.p.top_lines <= 0 else self.p.top_lines
         out = split_rule(inputs, raw)
+        if keep < len(raw):
+            dropped = {t for t, _, _ in raw[keep:]} - {t for t, _, _ in raw[:keep]}
+            out = [t for t in out if t.text not in dropped]
         if novelty is not None:
             out = novelty.boost(out, self.fixed.novelty_per_P * self.p.P)
         if self.p.noise_at == "everywhere":

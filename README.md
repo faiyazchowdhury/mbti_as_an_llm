@@ -95,9 +95,9 @@ motor  ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 
 | Trait | Where it lives in this layout |
 |---|---|
-| I | `p_I`: the share of connections that point back to a random earlier mind instead of forward |
-| N | How quickly layers narrow going inward (e.g. 8 → 4 → 2 minds vs. 8 → 8 → 8). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
-| F | The weight threshold on each connection |
+| I | `p_I`: the chance a thought gets looped back to an earlier mind at least once on its way through (code turns it into a per-connection share for the network's depth) |
+| N | Layers that compress and expand like an hourglass (8 → 4 → 2 → 4 → 8 → 4 → 2 minds) vs. staying wide (8 in every layer). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
+| F | Care only about what matters most: a high weight threshold, and each mind keeps only its top line |
 | P | Exploration, two ways: noradrenaline (noise on weights at consciousness, and the neurons' sampling temperature) and dopamine (a central novelty detector that boosts thoughts unlike anything seen before). One P dial drives both for now. |
 | (dopamine) | Per-tick decay of thought weights |
 
@@ -123,10 +123,10 @@ doesn't, that's evidence against it.
 
 ```bash
 pip install -r requirements.txt
-# Gemma 3 4B (GGUF) from Hugging Face, about 2.5 GB:
+# Gemma 3 1B (GGUF) from Hugging Face, about 1 GB:
 mkdir -p /home/user/models
-curl -L -o /home/user/models/gemma-3-4b-it-Q4_K_M.gguf \
-  https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf
+curl -L -o /home/user/models/gemma-3-1b-it-Q8_0.gguf \
+  https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q8_0.gguf
 
 python -m pytest -q                                                   # offline tests
 python -m mbti_llm.run --task prompts/boat.yaml --types INTP --llm echo   # offline smoke test
@@ -154,5 +154,7 @@ Code map:
 
 ## Status
 
-First implementation runs on CPU with Gemma 3 4B, at about 10 s per neuron
-call. Gemma 3 1B is too weak at the citation task.
+Runs 1–7 used 3 perception layers of Gemma 3 4B (about 10 s per call). From
+run 8 the mind is many small neurons: 7 layers of Gemma 3 1B writing plain
+lines (about 3 s per call), with code checking the citations the small model
+gets wrong. See docs/design.md, "Many small neurons".

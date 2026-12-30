@@ -15,7 +15,9 @@ class Fixed:
 
     sensors: int = 6               # number of sense cells
     capacity: int = 3              # max thoughts a neuron holds (small: many cheap neurons, not a few deep ones)
-    max_outputs: int = 2           # max thoughts a neuron's LLM writes per firing
+    max_outputs: int = 3           # max lines a neuron's LLM writes per firing, most important first
+    merge_overlap: float = 0.5     # word overlap at which code counts an output as a restatement of its inputs
+    neuron_max_tokens: int = 120   # a neuron writes a few short lines, nothing more
     motor_intentions: int = 12     # strongest accumulated intentions the motor sees
     motor_min_share: float = 0.1   # an option the motor may name needs this share of the intentions' weight
     goal_weight: float = 10.0      # total weight of the goal broadcast, split across the first layer
@@ -44,9 +46,11 @@ class Fixed:
 class Personality:
     name: str = "unnamed"
     seed: int = 1                       # draws the wiring (I); runs draw P's randomness separately
-    p_I: float = 0.0                    # I: probability a connection points back to an earlier neuron
+    p_I: float = 0.0                    # I: chance a thought is looped back at least once on its way through
+                                        #    (code turns it into a per-connection share from the depth)
     layers: list[int] = field(default_factory=lambda: [8] * 7)  # N: perception widths, inward
     threshold: float = 0.1              # F: drop thoughts below threshold x strongest in the list
+    top_lines: int = 0                  # F: keep only a neuron's top N lines (0 = all it writes)
     P: float = 0.0                      # P: exploration, 0 (J) to 1 (P); drives noradrenaline and dopamine novelty
     noise_at: str = "consciousness"     # where noradrenaline's weight noise acts: "consciousness" or "everywhere"
     decay: float = 0.1                  # working memory: fraction of weight lost per tick
@@ -65,10 +69,11 @@ class Personality:
 
 # The two ends of each dial, used to build the 16 corner types.
 DIALS = {
-    "I": ("p_I", 0.0, 0.35),
-    "N": ("layers", [8] * 7, [8, 4, 2, 4, 8, 4, 2]),   # N: an hourglass, compress-expand-compress
-    "F": ("threshold", 0.1, 0.6),
-    "P": ("P", 0.0, 1.0),
+    # 0.73 = the old 3-layer network's chance of a loop along a path (1 - 0.65^3).
+    "I": [("p_I", 0.0, 0.73)],
+    "N": [("layers", [8] * 7, [8, 4, 2, 4, 8, 4, 2])],   # an hourglass: compress, expand, compress
+    "F": [("threshold", 0.1, 0.6), ("top_lines", 0, 1)],
+    "P": [("P", 0.0, 1.0)],
 }
 
 
@@ -85,6 +90,7 @@ def corner(mbti: str, seed: int | None = None, **overrides) -> Personality:
         seed = type_seed(mbti)
     assert len(mbti) == 4 and mbti[0] in "IE" and mbti[1] in "NS" and mbti[2] in "FT" and mbti[3] in "PJ", mbti
     values = {}
-    for letter, (attr, off, on) in DIALS.items():
-        values[attr] = on if letter in mbti else off
+    for letter, settings in DIALS.items():
+        for attr, off, on in settings:
+            values[attr] = on if letter in mbti else off
     return Personality(name=mbti, seed=seed, **values, **overrides)

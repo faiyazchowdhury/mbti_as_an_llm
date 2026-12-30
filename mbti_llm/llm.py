@@ -59,6 +59,11 @@ class LLM:
     def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
         raise NotImplementedError
 
+    def text_call(self, prompt: str, temperature: float = 0.0, seed: int = 0, max_tokens: int = 200) -> str:
+        """Free text, no JSON grammar (much faster on a small model). Cached like json_call."""
+        out = self.json_call(prompt, {"text": True, "max_tokens": max_tokens}, temperature, seed)
+        return out.get("text", "")
+
 
 class LlamaCppLLM(LLM):
     """A local GGUF model (e.g. Gemma 3) through llama-cpp-python, CPU-friendly."""
@@ -74,6 +79,11 @@ class LlamaCppLLM(LLM):
                            seed=0, verbose=False)
 
     def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
+        if schema.get("text"):
+            out = self.model.create_chat_completion(
+                messages=[{"role": "user", "content": prompt}],
+                temperature=temperature, seed=seed, max_tokens=schema["max_tokens"])
+            return {"text": out["choices"][0]["message"]["content"]}
         out = self.model.create_chat_completion(
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object", "schema": schema},
@@ -96,6 +106,10 @@ class EchoLLM(LLM):
 
     def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
         props = schema.get("properties", {})
+        if schema.get("text"):
+            tail = prompt.rsplit("Inputs:", 1)[-1]
+            lines = [l for l in tail.splitlines() if l[:1].isdigit() and ". " in l]
+            return {"text": "\n".join(f"{l.split('. ', 1)[1]} [{l.split('.', 1)[0]}]" for l in lines)}
         tail = prompt.rsplit("Inputs:", 1)[-1] if "Inputs:" in prompt else prompt.rsplit("strongest first:", 1)[-1]
         lines = [l for l in tail.splitlines() if l[:1].isdigit() and ". " in l]
         if "choices" in props:

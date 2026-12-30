@@ -9,18 +9,17 @@ weights, or where the cell sits in the network.
 import json
 
 
-NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and produce the thoughts that come next.
+NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and write the thoughts that come next.
 
 Rules:
-- Each output thought is one idea, in one short line.
-- Different people, objects or facts stay separate thoughts, even when related.
-- Merge only inputs that say the same thing in different words.
+- Write at most {max_out} lines, the most important first.
+- Each line is one idea, in one short sentence, followed by the numbers of the inputs it comes from in brackets.
+- Different people, objects or facts stay separate, even when related.
+- Merge inputs only if they say the same thing in different words.
 - You may go beyond the inputs: what happens next, what this leads to, why it matters later.
 - Do not comment on the thinking itself (such as how hard or complex a decision is).
 - Never change the facts in the inputs.
-- Each output lists which input thoughts it comes from, by number.
-- Each output has a kind: "same" if it only restates inputs that say the same thing; "task" if it only repeats what has to be done or decided, without deciding anything; "new" for anything else (a conclusion, a combination, a leap, a summary, or a single input kept as it is).
-- Write at most {max_out} thoughts: the ones that matter most.
+- Write only the lines, nothing else.
 
 Example 1:
 Inputs:
@@ -28,12 +27,9 @@ Inputs:
 2. It rained this morning
 3. The bakery opens at 8
 4. We must decide when to leave
-5. A time to leave has to be chosen
 Output:
-{{"thoughts": [
-  {{"text": "The wet roads may slow the drive to the bakery", "from": [1, 2, 3], "kind": "new"}},
-  {{"text": "We need to decide when to leave", "from": [4, 5], "kind": "task"}}
-]}}
+The wet roads may slow the drive to the bakery [1, 2, 3]
+We need to decide when to leave [4]
 
 Example 2:
 Inputs:
@@ -42,10 +38,8 @@ Inputs:
 3. The gate is open
 4. There is a cat in the garden
 Output:
-{{"thoughts": [
-  {{"text": "A cat is in the garden", "from": [1, 4], "kind": "same"}},
-  {{"text": "The dog may chase the cat out through the open gate", "from": [1, 2, 3], "kind": "new"}}
-]}}
+A cat is in the garden [1, 4]
+The dog may chase the cat out through the open gate [1, 2, 3]
 
 Inputs:
 {inputs}
