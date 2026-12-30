@@ -109,7 +109,7 @@ class Habituation:
         self.seen = []
 
 
-def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
+def split_rule(inputs: list[Thought], outputs: list[tuple], consumed: set[int] | None = None) -> list[Thought]:
     """Weights from citations. `outputs` holds (text, cited 0-based input indexes[, kind]).
 
     Each input's weight is split among the outputs that cite it. Then:
@@ -124,7 +124,8 @@ def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
     A missing kind counts as "new".
 
     Inputs no output cites are passed through unchanged: the LLM is not allowed
-    to filter (that's F's job, done in code)."""
+    to filter (that's F's job, done in code). Indexes in `consumed` were used by
+    lines F dropped: they don't pass through either."""
     cite_count = [0] * len(inputs)
     cleaned = []
     for item in outputs:
@@ -144,7 +145,7 @@ def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
         source = "self" if any(inputs[c].source == "self" for c in cites) else "world"
         result.append(Thought(text, w, source))
     for i, t in enumerate(inputs):
-        if cite_count[i] == 0:
+        if cite_count[i] == 0 and i not in (consumed or set()):
             result.append(Thought(t.text, t.w, t.source))
     return merge_same_text(result)
 
@@ -234,13 +235,12 @@ class Neuron:
         # and code decides whether a line merely restates its inputs.
         raw = [(t, trusted_cites(t, c, inputs)) for t, c in raw]
         raw = [(t, c, output_kind(t, [inputs[i] for i in c], self.fixed.merge_overlap)) for t, c in raw]
-        # F: care only about the most important lines. The rest are dropped with
-        # their weight (their inputs still count as used, so they don't pass through).
         keep = len(raw) if self.p.top_lines <= 0 else self.p.top_lines
-        out = split_rule(inputs, raw)
-        if keep < len(raw):
-            dropped = {t for t, _, _ in raw[keep:]} - {t for t, _, _ in raw[:keep]}
-            out = [t for t in out if t.text not in dropped]
+        # F: care only about the most important lines. The kept lines get their
+        # inputs' full attention (weight); inputs only the dropped lines used are
+        # consumed, so they don't pass through either.
+        used_by_dropped = {i for _, c, _ in raw[keep:] for i in c}
+        out = split_rule(inputs, raw[:keep], consumed=used_by_dropped)
         if novelty is not None:
             out = novelty.boost(out, self.fixed.novelty_per_P * self.p.P)
         if self.p.noise_at == "everywhere":

@@ -447,8 +447,11 @@ chance.
   (`merge_overlap` 0.5). Everything else is "new" and averages; restating the
   task needs no category of its own, because "new" already can't build weight.
 - **F also reads only the top line.** Each neuron writes its lines most
-  important first. An F neuron keeps only the first one (`top_lines` 1); the
-  rest are dropped with their weight. T keeps all of them. The 60% threshold
+  important first. An F neuron keeps only the first one (`top_lines` 1), and
+  that line gets its inputs' full weight; inputs that only the dropped lines
+  used are consumed, not passed through. (In run 9 the kept line got only its
+  share, as if the dropped lines still took theirs, so weight drained at every
+  layer and neither F type ever acted.) T keeps all of them. The 60% threshold
   stays as well. The order is the small model's own judgement of importance.
 - **Senses and motor stay on 4B.** They are shared by every type and run only
   a handful of times. In run 8, 1B sensors reduced the prompt to single words

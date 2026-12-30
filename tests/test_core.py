@@ -276,3 +276,14 @@ def test_expanding_layer_copies_at_full_weight():
             n.fire = spy
     mind.run([[Thought("x", 4.0, "world")], [Thought("y", 4.0, "world")]], "x")
     assert seen and all(ws and max(ws) == 4.0 for ws in seen.values())
+
+
+def test_F_top_line_gets_its_inputs_full_weight():
+    from mbti_llm.neuron import Neuron
+    class _Shared(EchoLLM):
+        def _generate(self, prompt, schema, temperature, seed):
+            return {"text": "Top idea [1, 2]\nLesser idea [1]\nOther [2]"} if schema.get("text") else super()._generate(prompt, schema, temperature, seed)
+    n = Neuron("P0.0", _Shared(cache_path=None), Personality(top_lines=1, threshold=0.0), Fixed(), random.Random(0))
+    n.inbox = [Thought("a b", 4.0, "world"), Thought("c d", 6.0, "world")]
+    out = n.fire()
+    assert [t.text for t in out] == ["Top idea"] and out[0].w == 5.0   # average of 4 and 6, not of their thirds
