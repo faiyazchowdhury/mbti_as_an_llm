@@ -14,12 +14,13 @@ class Fixed:
     """Identical for every personality. Changing these changes the 'species', not the type."""
 
     sensors: int = 6               # number of sense cells
-    capacity: int = 6              # max thoughts a neuron holds
+    capacity: int = 3              # max thoughts a neuron holds (small: many cheap neurons, not a few deep ones)
+    max_outputs: int = 2           # max thoughts a neuron's LLM writes per firing
     motor_intentions: int = 12     # strongest accumulated intentions the motor sees
     motor_min_share: float = 0.1   # an option the motor may name needs this share of the intentions' weight
     goal_weight: float = 10.0      # total weight of the goal broadcast, split across the first layer
     weight_floor: float = 0.5      # absolute minimum weight; lets loops fade out
-    max_ticks: int = 10            # safety cap on ticks per run
+    max_ticks: int = 24            # safety cap on ticks per run (enough to cross 7 layers and loop)
     habituation: float = 0.5       # weight factor each time a neuron receives a thought it has seen before
     same_thought: float = 0.8      # word overlap (Jaccard) at which two thoughts count as the same for habituation
     # P drives two mechanisms, each with its own constant (both equal to P for now):
@@ -44,11 +45,11 @@ class Personality:
     name: str = "unnamed"
     seed: int = 1                       # draws the wiring (I); runs draw P's randomness separately
     p_I: float = 0.0                    # I: probability a connection points back to an earlier neuron
-    layers: list[int] = field(default_factory=lambda: [6, 6, 6])  # N: perception widths, inward
+    layers: list[int] = field(default_factory=lambda: [8] * 7)  # N: perception widths, inward
     threshold: float = 0.1              # F: drop thoughts below threshold x strongest in the list
     P: float = 0.0                      # P: exploration, 0 (J) to 1 (P); drives noradrenaline and dopamine novelty
     noise_at: str = "consciousness"     # where noradrenaline's weight noise acts: "consciousness" or "everywhere"
-    decay: float = 0.2                  # dopamine: fraction of weight lost per tick
+    decay: float = 0.1                  # working memory: fraction of weight lost per tick
     loop_bias: float = 0.5              # I: chance ratio of each extra layer of loop distance
 
 
@@ -65,7 +66,7 @@ class Personality:
 # The two ends of each dial, used to build the 16 corner types.
 DIALS = {
     "I": ("p_I", 0.0, 0.35),
-    "N": ("layers", [6, 6, 6], [6, 3, 1]),
+    "N": ("layers", [8] * 7, [8, 4, 2, 4, 8, 4, 2]),   # N: an hourglass, compress-expand-compress
     "F": ("threshold", 0.1, 0.6),
     "P": ("P", 0.0, 1.0),
 }

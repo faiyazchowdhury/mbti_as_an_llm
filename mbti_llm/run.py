@@ -24,7 +24,7 @@ from .network import Mind, mentions
 from .senses import sense
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-4b-it-Q4_K_M.gguf")
+DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-1b-it-Q8_0.gguf")
 ALL_TYPES = ["".join(t) for t in itertools.product("EI", "SN", "TF", "JP")]
 DEFAULT_TYPES = ["INTP", "ESFJ", "ENFP", "INTJ"]
 

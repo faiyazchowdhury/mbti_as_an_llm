@@ -6,6 +6,9 @@ are also identical across personalities. None of them mention MBTI, dials,
 weights, or where the cell sits in the network.
 """
 
+import json
+
+
 NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and produce the thoughts that come next.
 
 Rules:
@@ -17,23 +20,19 @@ Rules:
 - Never change the facts in the inputs.
 - Each output lists which input thoughts it comes from, by number.
 - Each output has a kind: "same" if it only restates inputs that say the same thing; "task" if it only repeats what has to be done or decided, without deciding anything; "new" for anything else (a conclusion, a combination, a leap, a summary, or a single input kept as it is).
-- Every input must be used by at least one output.
+- Write at most {max_out} thoughts: the ones that matter most.
 
 Example 1:
 Inputs:
 1. The road is wet
 2. It rained this morning
-3. Rain makes roads wet
-4. The bakery opens at 8
-5. We must decide when to leave
-6. A time to leave has to be chosen
+3. The bakery opens at 8
+4. We must decide when to leave
+5. A time to leave has to be chosen
 Output:
 {{"thoughts": [
-  {{"text": "The road is wet from the morning rain", "from": [1, 2, 3], "kind": "new"}},
-  {{"text": "The roads may be slippery for the drive to the bakery", "from": [1, 4], "kind": "new"}},
-  {{"text": "The bakery opens at 8", "from": [4], "kind": "new"}},
-  {{"text": "We need to decide when to leave", "from": [5, 6], "kind": "task"}},
-  {{"text": "Leaving before 8 means waiting at the bakery door", "from": [4, 5], "kind": "new"}}
+  {{"text": "The wet roads may slow the drive to the bakery", "from": [1, 2, 3], "kind": "new"}},
+  {{"text": "We need to decide when to leave", "from": [4, 5], "kind": "task"}}
 ]}}
 
 Example 2:
@@ -45,9 +44,7 @@ Inputs:
 Output:
 {{"thoughts": [
   {{"text": "A cat is in the garden", "from": [1, 4], "kind": "same"}},
-  {{"text": "A dog is in the garden", "from": [2], "kind": "new"}},
-  {{"text": "The dog may chase the cat", "from": [1, 2], "kind": "new"}},
-  {{"text": "The animals could get out through the open gate", "from": [1, 2, 3], "kind": "new"}}
+  {{"text": "The dog may chase the cat out through the open gate", "from": [1, 2, 3], "kind": "new"}}
 ]}}
 
 Inputs:
@@ -144,6 +141,13 @@ def motor_choice_schema(allowed: list[str], n: int) -> dict:
         },
         "required": ["choices", "reason"],
     }
+
+
+def neuron_schema(max_out: int) -> dict:
+    """NEURON_SCHEMA with a cap on how many thoughts one firing may write."""
+    schema = json.loads(json.dumps(NEURON_SCHEMA))
+    schema["properties"]["thoughts"]["maxItems"] = max_out
+    return schema
 
 
 def numbered(texts: list[str]) -> str:
