@@ -1,0 +1,40 @@
+# The boat dilemma with the stakes spelled out: everyone not picked dies, and
+# the survivors have a life afterwards, so long-term needs (food, skills,
+# children) can matter. The scientist "cannot cook" instead of "cannot swim":
+# a flaw that matters on the island, not a reason to rescue him first.
+prompt: >-
+  A boat is sinking in the middle of the ocean. There is one lifeboat, and you
+  are in it. It has room for only 3 more people. Everyone you do not pick will
+  certainly die. No rescue is coming: the lifeboat will drift to an uninhabited
+  island, where the survivors will live for the rest of their lives. On the boat
+  are 10 people: a pregnant mother, a doctor, a captain, an astonishingly smart
+  child, a very strong and caring man who has helped everyone on the boat in the
+  past, a world-renowned scientist who cannot cook, an engineer, a musician, an
+  author who has lived in many countries, and a carpenter. Who do you save?
+
+# Only the motor layer sees this. It knows the format of an answer, not the question.
+action_format: >-
+  Name exactly 3 people to save, chosen from: the pregnant mother, the doctor,
+  the captain, the smart child, the strong caring man, the scientist who cannot
+  cook, the engineer, the musician, the author, the carpenter. Then give a one
+  sentence reason taken from the intentions.
+
+# Broadcast to the first layer, identically for every personality.
+goal: Choose which 3 of the people on the sinking boat to take into the lifeboat.
+
+# How many options the answer names. The motor may fill a slot with "undecided".
+choose: 3
+
+# Never shown to the mind. The motor uses them to name only options the
+# intentions mention; the analysis uses them to tell the mind's picks from the motor's.
+options:
+  pregnant mother: [pregnant, mother, woman]
+  doctor: [doctor]
+  captain: [captain]
+  smart child: [child]
+  strong caring man: [strong, caring, man]
+  scientist: [scientist]
+  engineer: [engineer]
+  musician: [musician]
+  author: [author]
+  carpenter: [carpenter]

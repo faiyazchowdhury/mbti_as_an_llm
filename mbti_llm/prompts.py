@@ -69,7 +69,8 @@ SENSOR_PROMPT = """You are a sense organ. Read the text and list what you observ
 
 Rules:
 - Each observation is one short line, stated plainly.
-- Report only what the text says. Do not draw conclusions or give opinions.
+- Report only what the text says. Do not draw conclusions or give opinions, and do not count things yourself.
+- Keep what the text says about a person or thing in the same line: "a scientist who cannot cook", not "a scientist".
 - Rate each observation's salience from 1 (barely noticeable) to 10 (impossible to ignore): how much it grabs attention, not how certain it is.
 - List at most {max_obs} observations.
 
