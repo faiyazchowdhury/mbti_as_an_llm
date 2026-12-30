@@ -466,11 +466,13 @@ chance.
   ENFP's thoughts under the floor by the fifth layer, and it never acted.
   Weights now grow by the expansion factor (at most about 30 times the senses'
   weights in the offline test), but they stay bounded, and F's threshold is relative.
-- **Senses keep descriptions.** Up to 14 observations per sensor (was 10, too
+- **Senses keep descriptions.** Up to 20 observations per sensor (was 10, too
   few for 10 people plus the situation), each person kept with what the text
   says about them, and no counting. Before, most sensors wrote "a man is
   present" instead of "a very strong and caring man", dropped the author and
-  carpenter, and one invented "There are 11 people on the boat".
+  carpenter, and one invented "There are 11 people on the boat". At 14, every
+  sensor still dropped the island prompt's "No rescue is coming … island"
+  sentence, so the first island run never saw it.
 - **Run-on lines.** 1B often writes several thoughts on one line, each with
   its own citation, so every citation ends a thought.
 

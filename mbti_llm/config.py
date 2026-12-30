@@ -30,7 +30,7 @@ class Fixed:
     novelty_per_P: float = 2.0         # dopamine: novelty bonus beta, w * exp(beta * novelty)
     action_layers: list[int] = field(default_factory=lambda: [2])  # action path (kept small for speed)
     short_input_words: int = 200   # below this, sensors split by aspect instead of position
-    max_observations: int = 14     # per sensor (room for 10 people plus the situation)
+    max_observations: int = 20     # per sensor (room for 10 people, the situation and what comes after)
     aspects: list[str] = field(default_factory=lambda: [
         "the people or things involved",
         "what is happening",
