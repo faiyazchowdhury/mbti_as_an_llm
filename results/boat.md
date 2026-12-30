@@ -174,3 +174,57 @@ type), so this run isolates the motor rule.
   picked the child. That tie-break is still the motor's.
 - To see variation in the minds themselves, the next run needs new seeds
   (`--runs 3`) or a changed mind.
+
+## Runs 8–10 (2026-12-30): many small neurons
+
+The new setup has 7 perception layers (S 8 wide; N an hourglass 8-4-2-4-8-4-2)
+of Gemma 3 1B. Neurons write plain lines that code checks; F keeps only a
+neuron's top line; I is a whole-path chance (0.73, about 17% per connection).
+Runs take minutes instead of an hour and a half.
+
+**Run 8:** everything on 1B. Mostly mush.
+
+| Type | Saved | Time |
+|---|---|---|
+| INTP | smart child, pregnant mother, captain | 9 min |
+| ESFJ | smart child, undecided, undecided | 36 s |
+| ENFP | nothing reached the motor | 1 min |
+| INTJ | doctor, smart child, undecided | 3 min |
+
+- 1B senses reduced the prompt to single words ("boat", "mother", "child"),
+  losing "smart", "cannot swim" and "save 3".
+- 1B ran several thoughts into one line, and the parser kept them as one
+  long thought.
+- ENFP died in the hourglass: each expansion halved a thought's weight.
+- Fixes: senses and motor back on 4B; split lines at citations; expanding
+  layers copy at full weight.
+
+**Run 9:**
+
+| Type | Saved | Time |
+|---|---|---|
+| INTP | smart child, pregnant mother, scientist | 6.5 min |
+| INTJ | scientist, carpenter, undecided | 1.5 min |
+| ESFJ | nothing reached the motor | 1 min |
+| ENFP | nothing reached the motor | 1.5 min |
+
+- With 4B senses, the minds know who is on the boat again.
+- INTJ ruminated: it chose "A world-renowned scientist cannot swim" 5 times,
+  then invented "complex calculations" the carpenter could help with.
+- INTP's strongest thought was meta: "The rescue efforts become more complicated".
+- "Eleven people" is back.
+- Both F types died: F's kept line got only its share of each input, as if the
+  dropped lines still took theirs. Fix: the kept line gets its inputs' full weight.
+
+**Run 10:** (INTP and INTJ unchanged from run 9, all from the cache)
+
+| Type | Saved | Strongest thought |
+|---|---|---|
+| ESFJ | scientist, undecided, undecided | "You can only save 3 people" (68) |
+| ENFP | scientist, undecided, undecided | "A world-renowned scientist cannot swim" (144, its only thought) |
+
+- The F types now act, but they collapse to one or two thoughts. ENFP made 11
+  LLM calls, ESFJ only 6. F is now applied twice (top line only, and the 60%
+  threshold), and through 7 layers that funnels everything to one idea.
+- Every type is drawn to the scientist who cannot swim. It's the most vivid
+  fact in the senses, and 1B treats "cannot swim" as a reason to save him.
