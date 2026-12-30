@@ -570,3 +570,26 @@ The early Gemini answers overstated several things:
 Real related work: Machine Mindset (PKU, MBTI fine-tuning with SFT + DPO),
 role-played MBTI personas on bandit tasks, personality-guided code generation,
 and activation-steering approaches to personality traits.
+
+## Longer thoughts on 4B (from island 3)
+
+| | Before | Now |
+|---|---|---|
+| Neuron model | Gemma 3 1B | Gemma 3 4B |
+| Neuron output | Plain lines, at most 10 | JSON `{"thoughts": [{"text", "from"}]}`, at most 18 |
+| A thought | One short sentence (5–10 words) | One or two sentences, up to 40 words, saying why it matters or what it leads to (code cuts at 300 characters) |
+| F | Keeps 3 lines, holds 3 | Keeps 5, holds 5 |
+| T | Keeps 10, holds 10 | Keeps 18, holds 18 |
+| Senses | Report once, at tick 0 | Report for 3 ticks; P0 habituates to the repeats |
+| Sensed rules | Full salience | Sensors tag each observation `rule` or `scene`; rules count half |
+| Runs | Same individual each run | Run r > 0 draws its own wiring (I) and noise (P) |
+
+- Short thoughts left no room to link a person to a need ("the carpenter can
+  build shelter, so we'll last longer"). Code still decides same/new and
+  checks citations, so the JSON adds structure, not trust.
+- Minds without loops (E) used to finish after one wave, at about tick 9, often
+  with only the task's rules in mind. Continued sensing gives them more waves
+  without giving them loops.
+- J types at P = 0 are deterministic, and E types have no loops to rewire, so
+  ESFJ's runs 1 and 2 repeat run 0 (from the cache).
+- Cost: a 4B call writing 18 thoughts takes about 2.3 minutes on 4 CPU cores.

@@ -97,7 +97,7 @@ motor  ◄── outer₁ ◄── outer₂ ◄─────── inner ◄�
 |---|---|
 | I | `p_I`: the chance a thought gets looped back to an earlier mind at least once on its way through (code turns it into a per-connection share for the network's depth) |
 | N | Layers that compress and expand like an hourglass (8 → 4 → 2 → 4 → 8 → 4 → 2 minds) vs. staying wide (8 in every layer). Each mind has a fixed capacity and adds up the weights of thoughts its inputs share, so a narrow network keeps the common pattern and drops the detail. |
-| F | Focus on a few ideas: a high weight threshold, and each mind keeps its top 3 lines and holds 3 thoughts (T keeps and holds 10) |
+| F | Focus on a few ideas: a high weight threshold, and each neuron keeps its top 5 thoughts and holds 5 (T keeps and holds 18) |
 | P | Exploration, two ways: noradrenaline (noise on weights at consciousness, and the neurons' sampling temperature) and dopamine (a central novelty detector that boosts thoughts unlike anything seen before). One P dial drives both for now. |
 | (dopamine) | Per-tick decay of thought weights |
 
