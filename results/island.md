@@ -44,3 +44,44 @@ F keeps 3 lines and T keeps 10.
   "The wind whispers a mournful tune". ENFP: "The quiet situation".
 - Three of four types decided nothing. The 1B neurons repeat and reword the
   facts, but rarely connect a person to a need.
+
+## Island 3 (2026-12-30): 4B neurons, everything else unchanged
+
+Same prompt, network, dials, senses and motor as island 2; only the neurons
+moved from Gemma 3 1B to Gemma 3 4B (`--model gemma-3-4b-it-Q4_K_M.gguf`).
+
+| Type | Saved | Ticks | Time |
+|---|---|---|---|
+| INTP | engineer, musician, author | 24 | 107 min |
+| ESFJ | undecided ×3 | 9 (went silent) | 13 min |
+| ENFP | undecided ×3 | 10 (went silent) | 17 min |
+| INTJ | smart child, undecided, undecided | 24 | 51 min |
+
+All picks came from the mind; the motor added nothing.
+
+- 4B thinks about the future. INTP: "Adaptability is crucial for long-term
+  survival", "Survival requires diverse skills and careful consideration",
+  "The scientist's inability to cook is irrelevant". INTJ: "Survival requires
+  a range of skills", "Medical expertise is crucial for survival",
+  "Navigation relies on the captain's leadership and the child's insights".
+- ENFP had the first future-generations thought of any run: "Saving her
+  guarantees a chance for future generations" (the mother), but it did not
+  survive. Its strongest thought became "Conflict and suspicion may arise".
+- ESFJ stayed on the rules: its top intentions were the prompt's own lines
+  ("Everyone you do not pick will certainly die", "You must choose someone to
+  save"), each with the same weight, so it named nobody.
+- INTP's pick shows a mismatch: its thoughts praised "the smartest child and
+  the strongest man", but the intention that reached the motor was "The
+  engineer, musician, and author maximize expertise".
+- Still no food, cooking or repopulating.
+- E minds (no loops) die out: ESFJ and ENFP went silent at ticks 9 and 10.
+  With F keeping 3 lines and a 0.6 threshold, the 4B neurons' fewer, merged
+  lines fall below the floor sooner than 1B's many repeats.
+- Speed: about 36 s per neuron call on 4 CPU cores (178 calls for INTP).
+
+What to fix next:
+- E minds die before deciding. Options: a lower weight floor, or keep the
+  goal broadcast on for E types for longer.
+- Senses rate the rules 9–10 and the people 7–8, so the rules dominate
+  F minds. Lower the rules' salience or cap the goal-like lines.
+- Run each type 3 times; one run per type is too noisy to compare 1B and 4B.
