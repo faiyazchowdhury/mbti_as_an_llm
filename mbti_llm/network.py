@@ -56,9 +56,11 @@ class RunResult:
 
 
 class Mind:
-    def __init__(self, personality: Personality, llm: LLM, fixed: Fixed | None = None):
+    def __init__(self, personality: Personality, llm: LLM, fixed: Fixed | None = None,
+                 voice: LLM | None = None):
         self.p = personality
-        self.llm = llm
+        self.llm = llm                 # every neuron
+        self.voice = voice or llm      # the motor (and, in run.py, the senses): shared by all types
         self.fixed = fixed or Fixed()
         self.wiring_rng = random.Random(personality.seed)
         k = len(personality.layers)
@@ -192,10 +194,15 @@ class Mind:
                     continue
                 out = neuron.fire(novelty, call_seeds.randrange(2**31))
                 log(tick, name, out)
-                # The output's weight is split across outgoing connections, so
-                # fan-out (and loops) can't create weight out of nothing.
-                share = 1.0 / len(self.edges[name])
-                for e in self.edges[name]:
+                # The output's weight is split between its routes: going forward
+                # is one route, each loop back is another, so loops can't create
+                # weight out of nothing. Going forward into a wider layer copies the
+                # thought at full weight to each neuron there (divergence, like an
+                # axon branching), so an expanding layer doesn't dilute it.
+                es = self.edges[name]
+                routes = sum(e.back for e in es) + (1 if any(not e.back for e in es) else 0)
+                share = 1.0 / routes
+                for e in es:
                     pending.append((e.target, [t.scaled(share) for t in out], e.back))
 
             # Deliver messages for next tick. (Decay acts on working memory only.)
@@ -291,7 +298,7 @@ class Mind:
         listed = "\n".join(f"{i+1}. {t.text}" for i, t in enumerate(top))
         if not (options and choose):
             prompt = MOTOR_PROMPT.format(action_format=action_format, intentions=listed)
-            return self.llm.json_call(prompt, MOTOR_SCHEMA).get("reply", ""), intentions
+            return self.voice.json_call(prompt, MOTOR_SCHEMA).get("reply", ""), intentions
         # A choice task: the motor may only name options that carry a real share
         # of the mind's intention weight, strongest first. A name mentioned once,
         # weakly, is noise, not a decision.
@@ -302,7 +309,7 @@ class Mind:
         self.last_support = {o: round(w / total, 3) for o, w in support.items() if w > 0}
         prompt = MOTOR_CHOICE_PROMPT.format(action_format=action_format, intentions=listed,
                                             allowed=", ".join(allowed) if allowed else "nothing")
-        out = self.llm.json_call(prompt, motor_choice_schema(allowed, choose))
+        out = self.voice.json_call(prompt, motor_choice_schema(allowed, choose))
         picked = []
         for c in out.get("choices", []):
             if c in allowed and c not in picked:

@@ -149,22 +149,22 @@ def split_rule(inputs: list[Thought], outputs: list[tuple]) -> list[Thought]:
     return merge_same_text(result)
 
 
-LINE = re.compile(r"^(.*?)\s*[\[(]\s*(?:from|inputs?)?\s*:?\s*(\d+(?:\s*(?:,|and|&)\s*\d+)*)\s*[\])]\s*[.]?\s*$", re.I)
+SEGMENT = re.compile(r"(.+?)\s*[\[(]\s*(?:from|inputs?)?\s*:?\s*(\d+(?:\s*(?:,|and|&)\s*\d+)*)\s*[\])]", re.I)
 
 
 def parse_lines(text: str, n_inputs: int) -> list[tuple[str, list[int]]]:
     """'The dog may chase the cat [1, 2]' -> ('The dog may chase the cat', [0, 1]).
-    Lines without a usable citation are skipped: their weight can't be set."""
+    A small model sometimes runs several thoughts into one line
+    ('A [1] B [2]'), so each citation ends a thought. Text with no usable
+    citation is skipped: its weight can't be set."""
     out = []
     for line in text.splitlines():
         line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s*", "", line).strip()
-        m = LINE.match(line)
-        if not m:
-            continue
-        cites = sorted({int(c) - 1 for c in re.findall(r"\d+", m.group(2)) if 0 < int(c) <= n_inputs})
-        body = m.group(1).strip().rstrip(".:,-").strip()[:160]
-        if cites and body:
-            out.append((body, cites))
+        for m in SEGMENT.finditer(line):
+            cites = sorted({int(c) - 1 for c in re.findall(r"\d+", m.group(2)) if 0 < int(c) <= n_inputs})
+            body = re.sub(r"^[\s.,;:-]+", "", m.group(1)).strip().rstrip(".:,;-").strip()[:160]
+            if cites and body:
+                out.append((body, cites))
     return out
 
 

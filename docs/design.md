@@ -450,6 +450,18 @@ chance.
   important first. An F neuron keeps only the first one (`top_lines` 1); the
   rest are dropped with their weight. T keeps all of them. The 60% threshold
   stays as well. The order is the small model's own judgement of importance.
+- **Senses and motor stay on 4B.** They are shared by every type and run only
+  a handful of times. In run 8, 1B sensors reduced the prompt to single words
+  ("boat", "mother", "child"), losing "smart", "cannot swim" and even "save 3".
+- **Expanding copies, it doesn't split.** A neuron's weight is split between
+  its routes: forward is one, each loop back is another. Going forward into a
+  wider layer copies the thought at full weight to each neuron there, like an
+  axon branching. In run 8, halving at every expansion of the hourglass left
+  ENFP's thoughts under the floor by the fifth layer, and it never acted.
+  Weights now grow by the expansion factor (at most about 30 times the senses'
+  weights in the offline test), but they stay bounded, and F's threshold is relative.
+- **Run-on lines.** 1B often writes several thoughts on one line, each with
+  its own citation, so every citation ends a thought.
 
 ## 7. A personality is a config
 

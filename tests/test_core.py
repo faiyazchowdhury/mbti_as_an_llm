@@ -255,3 +255,24 @@ def test_untrustworthy_citations_are_trimmed():
            Thought("A doctor is on board", 1, "world")]
     assert trusted_cites("The scientist cannot swim", [0, 1, 2], ins) == [0]
     assert trusted_cites("Help will come soon", [1, 2], ins) == [1, 2]   # a pure leap keeps its citations
+
+
+def test_run_on_lines_are_split_at_citations():
+    from mbti_llm.neuron import parse_lines
+    text = "A boat sinking endangers the child [1, 3] The child is most at risk [4]. The scientist might help"
+    assert parse_lines(text, 4) == [("A boat sinking endangers the child", [0, 2]), ("The child is most at risk", [3])]
+
+
+def test_expanding_layer_copies_at_full_weight():
+    fixed = Fixed()
+    mind = Mind(Personality(layers=[2, 4], threshold=0.0, decay=0.0), EchoLLM(cache_path=None), fixed)
+    seen = {}
+    for n in mind.neurons.values():
+        if n.name.startswith("P1"):
+            orig = n.fire
+            def spy(*a, _n=n, _orig=orig, **k):
+                seen.setdefault(_n.name, [t.w for t in _n.inbox])
+                return _orig(*a, **k)
+            n.fire = spy
+    mind.run([[Thought("x", 4.0, "world")], [Thought("y", 4.0, "world")]], "x")
+    assert seen and all(ws and max(ws) == 4.0 for ws in seen.values())

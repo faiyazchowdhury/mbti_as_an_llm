@@ -25,6 +25,9 @@ from .senses import sense
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL = os.environ.get("MBTI_MODEL", "/home/user/models/gemma-3-1b-it-Q8_0.gguf")
+# Senses and motor are shared by every personality and run a handful of times,
+# so they use the bigger model: cheap neurons shouldn't mean blurry eyes.
+DEFAULT_VOICE = os.environ.get("MBTI_VOICE_MODEL", "/home/user/models/gemma-3-4b-it-Q4_K_M.gguf")
 ALL_TYPES = ["".join(t) for t in itertools.product("EI", "SN", "TF", "JP")]
 DEFAULT_TYPES = ["INTP", "ESFJ", "ENFP", "INTJ"]
 
@@ -50,7 +53,8 @@ def main() -> None:
     ap.add_argument("--config", nargs="*", default=[], help="personality YAML files")
     ap.add_argument("--runs", type=int, default=1, help="runs per personality (different noise seeds)")
     ap.add_argument("--llm", default="gemma", choices=["gemma", "echo"])
-    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--model", default=DEFAULT_MODEL, help="model for every neuron")
+    ap.add_argument("--voice-model", default=DEFAULT_VOICE, help="model for the senses and motor")
     ap.add_argument("--out", default=str(ROOT / "runs"))
     args = ap.parse_args()
 
@@ -58,9 +62,10 @@ def main() -> None:
     fixed = Fixed()
     cache = ROOT / "cache"
     if args.llm == "echo":
-        llm = EchoLLM(cache_path=None)
+        llm = voice = EchoLLM(cache_path=None)
     else:
         llm = LlamaCppLLM(args.model, cache_path=cache / "llm.sqlite")
+        voice = llm if args.voice_model == args.model else LlamaCppLLM(args.voice_model, cache_path=cache / "llm.sqlite")
 
     personalities = [Personality.load(Path(c)) for c in args.config]
     if args.types is None:
@@ -70,7 +75,7 @@ def main() -> None:
     personalities += [corner(t) for t in types]
 
     print(f"Senses: reading the prompt with {fixed.sensors} sensors...", flush=True)
-    sensed = sense(task["prompt"], llm, fixed, cache_dir=cache)
+    sensed = sense(task["prompt"], voice, fixed, cache_dir=cache)
     for i, s in enumerate(sensed):
         print(f"  S.{i}: " + "; ".join(f"{t.text} ({t.w:g})" for t in s))
 
@@ -78,7 +83,7 @@ def main() -> None:
     task_name = Path(args.task).stem
     summary = []
     for p in personalities:
-        mind = Mind(p, llm, fixed)
+        mind = Mind(p, llm, fixed, voice=voice)
         for r in range(args.runs):
             out_dir = Path(args.out) / f"{stamp}_{task_name}" / f"{p.name}_run{r}"
             t0 = time.time()
