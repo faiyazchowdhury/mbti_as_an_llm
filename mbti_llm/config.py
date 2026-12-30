@@ -14,13 +14,16 @@ class Fixed:
     """Identical for every personality. Changing these changes the 'species', not the type."""
 
     sensors: int = 6               # number of sense cells
-    max_outputs: int = 10          # max lines a neuron's LLM writes per firing, most important first (same prompt for all)
+    max_outputs: int = 18          # max thoughts a neuron's LLM writes per firing, most important first (same prompt for all)
     merge_overlap: float = 0.5     # word overlap at which code counts an output as a restatement of its inputs
-    neuron_max_tokens: int = 300   # room for up to 10 short lines
+    neuron_max_tokens: int = 1400  # room for up to 18 thoughts of one or two sentences, as JSON
+    thought_chars: int = 300       # code cuts a thought longer than this (about 50 words)
     motor_intentions: int = 12     # strongest accumulated intentions the motor sees
     motor_min_share: float = 0.1   # an option the motor may name needs this share of the intentions' weight
     goal_weight: float = 10.0      # total weight of the goal broadcast, split across the first layer
     weight_floor: float = 0.5      # absolute minimum weight; lets loops fade out
+    sense_ticks: int = 3           # the senses keep reporting for this many ticks (habituation fades repeats)
+    rule_weight: float = 0.5       # sensed rules (what must be decided, limits) count this much of their salience
     max_ticks: int = 24            # safety cap on ticks per run (enough to cross 7 layers and loop)
     habituation: float = 0.5       # weight factor each time a neuron receives a thought it has seen before
     same_thought: float = 0.8      # word overlap (Jaccard) at which two thoughts count as the same for habituation
@@ -73,7 +76,7 @@ DIALS = {
     "I": [("p_I", 0.0, 0.73)],
     "N": [("layers", [8] * 7, [8, 4, 2, 4, 8, 4, 2])],   # an hourglass: compress, expand, compress
     # F focuses on a few ideas, T weighs many: lines kept and thoughts held.
-    "F": [("threshold", 0.1, 0.6), ("top_lines", 10, 3), ("capacity", 10, 3)],
+    "F": [("threshold", 0.1, 0.6), ("top_lines", 18, 5), ("capacity", 18, 5)],
     "P": [("P", 0.0, 1.0)],
 }
 

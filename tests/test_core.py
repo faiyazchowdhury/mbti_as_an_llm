@@ -165,7 +165,7 @@ def test_mentions_whole_words():
 
 class _CheatingMotor(EchoLLM):
     """Ignores the allowed list, like a small model ignoring a prose rule."""
-    def _generate(self, prompt, schema, temperature, seed):
+    def _generate(self, prompt, schema, temperature, seed, max_tokens=None):
         if "choices" in schema.get("properties", {}):
             return {"choices": ["captain", "doctor", "doctor"], "reason": "r"}
         return super()._generate(prompt, schema, temperature, seed)
@@ -224,9 +224,10 @@ def test_code_decides_same_vs_new():
 
 
 class _Lines(EchoLLM):
-    def _generate(self, prompt, schema, temperature, seed):
-        if schema.get("text"):
-            return {"text": "Most important [1]\nSecond [2]\nThird [3]"}
+    def _generate(self, prompt, schema, temperature, seed, max_tokens=None):
+        if "thoughts" in schema.get("properties", {}):
+            return {"thoughts": [{"text": "Most important", "from": [1]}, {"text": "Second", "from": [2]},
+                                 {"text": "Third", "from": [3]}]}
         return super()._generate(prompt, schema, temperature, seed)
 
 
@@ -281,9 +282,46 @@ def test_expanding_layer_copies_at_full_weight():
 def test_F_top_line_gets_its_inputs_full_weight():
     from mbti_llm.neuron import Neuron
     class _Shared(EchoLLM):
-        def _generate(self, prompt, schema, temperature, seed):
-            return {"text": "Top idea [1, 2]\nLesser idea [1]\nOther [2]"} if schema.get("text") else super()._generate(prompt, schema, temperature, seed)
+        def _generate(self, prompt, schema, temperature, seed, max_tokens=None):
+            return {"thoughts": [{"text": "Top idea", "from": [1, 2]}, {"text": "Lesser idea", "from": [1]},
+                                 {"text": "Other", "from": [2]}]}
     n = Neuron("P0.0", _Shared(cache_path=None), Personality(top_lines=1, threshold=0.0), Fixed(), random.Random(0))
     n.inbox = [Thought("a b", 4.0, "world"), Thought("c d", 6.0, "world")]
     out = n.fire()
     assert [t.text for t in out] == ["Top idea"] and out[0].w == 5.0   # average of 4 and 6, not of their thirds
+
+
+def test_parse_thoughts_reads_json_and_skips_bad_citations():
+    from mbti_llm.neuron import parse_thoughts
+    reply = {"thoughts": [{"text": "  The doctor  can treat injuries. ", "from": [1, 3]},
+                          {"text": "No source", "from": [9]}, {"text": "", "from": [1]}, "junk"]}
+    assert parse_thoughts(reply, 3) == [("The doctor can treat injuries.", [0, 2])]
+    assert parse_thoughts({"thoughts": [{"text": "x" * 500, "from": [1]}]}, 1, 300)[0][0] == "x" * 300
+
+
+def test_sensed_rules_count_less():
+    from mbti_llm.senses import sense
+    class _Sensor(EchoLLM):
+        def _generate(self, prompt, schema, temperature, seed, max_tokens=None):
+            return {"observations": [{"text": "Pick only 3", "salience": 10, "kind": "rule"},
+                                     {"text": "A doctor", "salience": 8, "kind": "scene"}]}
+    fixed = Fixed()
+    s = sense("short text", _Sensor(cache_path=None), fixed)[0]
+    assert [t.w for t in s] == [10 * fixed.rule_weight, 8.0]
+
+
+def test_senses_keep_reporting_and_fade():
+    fixed = Fixed()
+    mind = Mind(corner("ESTJ"), EchoLLM(cache_path=None), fixed)
+    got = []
+    n0 = mind.neurons["P0.0"]
+    orig = n0.fire
+    def spy(*a, **k):
+        got.append([t.w for t in n0.habituation.apply(list(n0.inbox))] if n0.inbox else [])
+        n0.habituation.seen = n0.habituation.seen[:-len(n0.inbox)] if n0.inbox else n0.habituation.seen
+        return orig(*a, **k)
+    n0.fire = spy
+    mind.run([[Thought("A doctor is here", 8.0, "world")]] * fixed.sensors, "x")
+    sensed = [ws for ws in got if ws]
+    assert len(sensed) >= fixed.sense_ticks          # one E mind, still fed after the first wave
+    assert max(sensed[1]) < max(sensed[0])           # habituation fades the repeats

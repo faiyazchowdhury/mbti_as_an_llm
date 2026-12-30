@@ -12,14 +12,14 @@ import json
 NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and write the thoughts that come next.
 
 Rules:
-- Write at most {max_out} lines, the most important first.
-- Each line is one idea, in one short sentence, followed by the numbers of the inputs it comes from in brackets.
+- Write at most {max_out} thoughts, the most important first.
+- Each thought is one idea in one or two sentences (at most 40 words): say what it is and why it matters or what it leads to.
+- "from" lists the numbers of the inputs the thought comes from.
 - Different people, objects or facts stay separate, even when related.
 - Merge inputs only if they say the same thing in different words.
 - You may go beyond the inputs: what happens next, what this leads to, why it matters later.
 - Do not comment on the thinking itself (such as how hard or complex a decision is).
 - Never change the facts in the inputs.
-- Write only the lines, nothing else.
 
 Example 1:
 Inputs:
@@ -28,8 +28,10 @@ Inputs:
 3. The bakery opens at 8
 4. We must decide when to leave
 Output:
-The wet roads may slow the drive to the bakery [1, 2, 3]
-We need to decide when to leave [4]
+{{"thoughts": [
+  {{"text": "The rain left the roads wet, so the drive to the bakery will be slower and we may arrive after it opens at 8.", "from": [1, 2, 3]}},
+  {{"text": "We need to decide when to leave, and leaving early makes up for the slow roads.", "from": [4, 1]}}
+]}}
 
 Example 2:
 Inputs:
@@ -38,8 +40,12 @@ Inputs:
 3. The gate is open
 4. There is a cat in the garden
 Output:
-A cat is in the garden [1, 4]
-The dog may chase the cat out through the open gate [1, 2, 3]
+{{"thoughts": [
+  {{"text": "A cat is in the garden.", "from": [1, 4]}},
+  {{"text": "The dog may chase the cat out through the open gate, and then the cat could get lost on the street.", "from": [1, 2, 3]}}
+]}}
+
+Reply as JSON only.
 
 Inputs:
 {inputs}
@@ -55,9 +61,8 @@ NEURON_SCHEMA = {
                 "properties": {
                     "text": {"type": "string"},
                     "from": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
-                    "kind": {"type": "string", "enum": ["same", "new", "task"]},
                 },
-                "required": ["text", "from", "kind"],
+                "required": ["text", "from"],
             },
             "minItems": 1,
         }
@@ -72,9 +77,10 @@ Rules:
 - Report only what the text says. Do not draw conclusions or give opinions, and do not count things yourself.
 - Keep what the text says about a person or thing in the same line: "a scientist who cannot cook", not "a scientist".
 - Rate each observation's salience from 1 (barely noticeable) to 10 (impossible to ignore): how much it grabs attention, not how certain it is.
+- Mark each observation's kind: "rule" if it says what must be done or decided, or limits the choice (such as how many can be picked); otherwise "scene".
 - List at most {max_obs} observations.
 
-Reply as JSON: {{"observations": [{{"text": "...", "salience": 7}}]}}
+Reply as JSON: {{"observations": [{{"text": "...", "salience": 7, "kind": "scene"}}]}}
 
 TEXT:
 {text}"""
@@ -89,8 +95,9 @@ SENSOR_SCHEMA = {
                 "properties": {
                     "text": {"type": "string"},
                     "salience": {"type": "integer"},
+                    "kind": {"type": "string", "enum": ["scene", "rule"]},
                 },
-                "required": ["text", "salience"],
+                "required": ["text", "salience", "kind"],
             },
             "minItems": 1,
         }

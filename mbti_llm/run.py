@@ -10,6 +10,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import itertools
 import json
 import os
@@ -82,9 +83,14 @@ def main() -> None:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     task_name = Path(args.task).stem
     summary = []
-    for p in personalities:
-        mind = Mind(p, llm, fixed, voice=voice)
-        for r in range(args.runs):
+    # Runs go round by round (every type's run 0, then every type's run 1, ...),
+    # so a full comparison exists as early as possible. Each run is another
+    # individual of the type: run r > 0 draws its own wiring (I) and noise (P).
+    for r in range(args.runs):
+        for p in personalities:
+            if r:
+                p = dataclasses.replace(p, seed=p.seed + 7919 * r)
+            mind = Mind(p, llm, fixed, voice=voice)
             out_dir = Path(args.out) / f"{stamp}_{task_name}" / f"{p.name}_run{r}"
             t0 = time.time()
             res = mind.run(sensed, task["action_format"], run_seed=r, out_dir=out_dir,
@@ -103,9 +109,9 @@ def main() -> None:
             summary.append({"personality": p.name, "run": r, "reply": res.reply, **picks, "option_support": res.option_support,
                             "ticks": res.ticks, "first_motor_tick": res.first_motor_tick,
                             "llm_calls": res.llm_calls})
-    out = Path(args.out) / f"{stamp}_{task_name}" / "summary.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+            out = Path(args.out) / f"{stamp}_{task_name}" / "summary.json"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     print(f"\nWrote {out}")
 
 

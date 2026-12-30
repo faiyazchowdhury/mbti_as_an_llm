@@ -54,7 +54,10 @@ def sense(text: str, llm: LLM, fixed: Fixed, cache_dir: Path | None = None) -> l
             if not text_:
                 continue
             sal = min(10, max(1, int(obs.get("salience", 5) or 5)))
-            thoughts.append(Thought(text_, float(sal), "world"))
+            # The task's rules are broadcast as the goal already; restated by every
+            # sensor at top salience, they crowd out the scene. Same for every type.
+            w = sal * (fixed.rule_weight if obs.get("kind") == "rule" else 1.0)
+            thoughts.append(Thought(text_, float(w), "world"))
         result.append(thoughts)
 
     if cache_file:

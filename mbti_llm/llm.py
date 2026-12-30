@@ -33,13 +33,15 @@ class LLM:
             self._db = sqlite3.connect(str(cache_path), check_same_thread=False)
             self._db.execute("CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, v TEXT)")
 
-    def _key(self, prompt: str, schema: dict, temperature: float, seed: int) -> str:
+    def _key(self, prompt: str, schema: dict, temperature: float, seed: int, max_tokens: int | None = None) -> str:
         sample = [round(temperature, 4), seed] if temperature > 0 else []
-        raw = json.dumps([self.name, prompt, schema, *sample], sort_keys=True)
+        extra = [max_tokens] if max_tokens else []
+        raw = json.dumps([self.name, prompt, schema, *sample, *extra], sort_keys=True)
         return hashlib.sha256(raw.encode()).hexdigest()
 
-    def json_call(self, prompt: str, schema: dict, temperature: float = 0.0, seed: int = 0) -> dict:
-        key = self._key(prompt, schema, temperature, seed)
+    def json_call(self, prompt: str, schema: dict, temperature: float = 0.0, seed: int = 0,
+                  max_tokens: int | None = None) -> dict:
+        key = self._key(prompt, schema, temperature, seed, max_tokens)
         if self._db is not None:
             with self._lock:
                 row = self._db.execute("SELECT v FROM cache WHERE k=?", (key,)).fetchone()
@@ -47,7 +49,7 @@ class LLM:
                 self.cache_hits += 1
                 return json.loads(row[0])
         start = time.time()
-        result = self._generate(prompt, schema, temperature, seed)
+        result = self._generate(prompt, schema, temperature, seed, max_tokens)
         self.seconds += time.time() - start
         self.calls += 1
         if self._db is not None:
@@ -56,7 +58,8 @@ class LLM:
                 self._db.commit()
         return result
 
-    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
+    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int,
+                  max_tokens: int | None = None) -> dict:
         raise NotImplementedError
 
     def text_call(self, prompt: str, temperature: float = 0.0, seed: int = 0, max_tokens: int = 200) -> str:
@@ -68,8 +71,8 @@ class LLM:
 class LlamaCppLLM(LLM):
     """A local GGUF model (e.g. Gemma 3) through llama-cpp-python, CPU-friendly."""
 
-    def __init__(self, model_path: str, n_ctx: int = 4096, n_threads: int | None = None,
-                 max_tokens: int = 512, cache_path: Path | None = None):
+    def __init__(self, model_path: str, n_ctx: int = 8192, n_threads: int | None = None,
+                 max_tokens: int = 1024, cache_path: Path | None = None):
         super().__init__(cache_path)
         from llama_cpp import Llama  # imported lazily so tests don't need it
 
@@ -78,7 +81,8 @@ class LlamaCppLLM(LLM):
         self.model = Llama(model_path=model_path, n_ctx=n_ctx, n_threads=n_threads,
                            seed=0, verbose=False)
 
-    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
+    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int,
+                  max_tokens: int | None = None) -> dict:
         if schema.get("text"):
             out = self.model.create_chat_completion(
                 messages=[{"role": "user", "content": prompt}],
@@ -89,7 +93,7 @@ class LlamaCppLLM(LLM):
             response_format={"type": "json_object", "schema": schema},
             temperature=temperature,
             seed=seed,
-            max_tokens=self.max_tokens,
+            max_tokens=max_tokens or self.max_tokens,
         )
         text = out["choices"][0]["message"]["content"]
         try:
@@ -104,7 +108,8 @@ class EchoLLM(LLM):
 
     name = "echo"
 
-    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int) -> dict:
+    def _generate(self, prompt: str, schema: dict, temperature: float, seed: int,
+                  max_tokens: int | None = None) -> dict:
         props = schema.get("properties", {})
         if schema.get("text"):
             tail = prompt.rsplit("Inputs:", 1)[-1]

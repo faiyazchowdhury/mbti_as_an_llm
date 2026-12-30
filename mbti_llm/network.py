@@ -169,11 +169,15 @@ class Mind:
         c_store: list[Thought] = []
         m_store: list[Thought] = []
         n_sensors = len(sensor_thoughts)
-        for s, thoughts in enumerate(sensor_thoughts):
-            log(0, f"S.{s}", thoughts)
-            novelty.observe(thoughts)
-            for j in forward_map(n_sensors, self.widths["P0"], s):
-                self.neurons[f"P0.{j}"].inbox.extend(thoughts)
+
+        def sense(tick: int):
+            for s, thoughts in enumerate(sensor_thoughts):
+                log(tick, f"S.{s}", thoughts)
+                novelty.observe(thoughts)
+                for j in forward_map(n_sensors, self.widths["P0"], s):
+                    self.neurons[f"P0.{j}"].inbox.extend(thoughts)
+
+        sense(0)
         # Goal broadcast: every first-layer neuron knows what is being asked.
         # Same for every personality: part of the senses, not of the mind.
         # Like any fan-out, the goal's weight is split, not copied, so the
@@ -247,6 +251,12 @@ class Mind:
             c_store = [t.scaled(keep) for t in c_store if t.w * keep >= floor]
             if m_store:
                 log(tick, "M", m_store)
+            # The world stays in view: the senses keep reporting for a few ticks.
+            # Each P0 neuron habituates to the repeats, so they fade, but they
+            # start new waves of thought, also in a mind without loops (E).
+            if tick < self.fixed.sense_ticks:
+                sense(tick)
+                delivered_any = True
 
             if not delivered_any and not c_store and not any(n.inbox for n in self.neurons.values()):
                 break

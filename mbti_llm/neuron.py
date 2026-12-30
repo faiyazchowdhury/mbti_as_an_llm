@@ -24,7 +24,7 @@ import re
 from .config import Fixed, Personality
 from .llm import LLM
 from .mind import Thought, merge_same_text
-from .prompts import NEURON_PROMPT, numbered
+from .prompts import NEURON_PROMPT, neuron_schema, numbered
 
 
 STOPWORDS = frozenset("""
@@ -169,6 +169,21 @@ def parse_lines(text: str, n_inputs: int) -> list[tuple[str, list[int]]]:
     return out
 
 
+def parse_thoughts(reply: dict, n_inputs: int, max_chars: int = 300) -> list[tuple[str, list[int]]]:
+    """{"thoughts": [{"text": ..., "from": [1, 2]}]} -> [(text, [0, 1])]. A thought
+    with no valid citation is skipped: its weight can't be set."""
+    out = []
+    for t in reply.get("thoughts", []) or []:
+        if not isinstance(t, dict):
+            continue
+        text = " ".join(str(t.get("text", "")).split())[:max_chars].strip()
+        cites = sorted({int(c) - 1 for c in t.get("from", []) or []
+                        if isinstance(c, (int, float)) and 0 < int(c) <= n_inputs})
+        if text and cites:
+            out.append((text, cites))
+    return out
+
+
 def trusted_cites(text: str, cites: list[int], inputs: list[Thought]) -> list[int]:
     """Keep the cited inputs the line actually draws on (shared meaning words).
     If none share a word (a pure leap), keep the model's citations as given."""
@@ -227,9 +242,10 @@ class Neuron:
             return []
         prompt = NEURON_PROMPT.format(inputs=numbered([t.text for t in inputs]), max_out=self.fixed.max_outputs)
         temperature = self.fixed.ne_temperature_per_P * self.p.P
-        text = self.llm.text_call(prompt, temperature=temperature, seed=call_seed,
-                                  max_tokens=self.fixed.neuron_max_tokens)
-        raw = parse_lines(text, len(inputs))[: self.fixed.max_outputs]
+        reply = self.llm.json_call(prompt, neuron_schema(self.fixed.max_outputs),
+                                   temperature=temperature, seed=call_seed,
+                                   max_tokens=self.fixed.neuron_max_tokens)
+        raw = parse_thoughts(reply, len(inputs), self.fixed.thought_chars)[: self.fixed.max_outputs]
         # Code, not the LLM, checks the bookkeeping: a cited input counts only if it
         # shares a meaning word with the line (small models cite almost at random),
         # and code decides whether a line merely restates its inputs.
