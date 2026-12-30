@@ -245,7 +245,7 @@ class Neuron:
             out = novelty.boost(out, self.fixed.novelty_per_P * self.p.P)
         if self.p.noise_at == "everywhere":
             out = add_noise(out, self.fixed.ne_noise_per_P * self.p.P, self.rng)
-        out = threshold_and_cap(out, self.p.threshold, self.fixed.weight_floor, self.fixed.capacity)
+        out = threshold_and_cap(out, self.p.threshold, self.fixed.weight_floor, self.p.capacity)
         self.memory = [t for t in out]
         self.stats.append({"in": len(inputs), "llm_out": len(raw), "kept": len(out)})
         return out

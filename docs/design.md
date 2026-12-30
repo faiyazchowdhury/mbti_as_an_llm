@@ -424,8 +424,8 @@ chance.
 | S widths | 6, 6, 6 | 8 in every layer |
 | N widths | 6, 3, 1 (a funnel) | 8, 4, 2, 4, 8, 4, 2 (an hourglass) |
 | Model | Gemma 3 4B, about 11 s a call | Gemma 3 1B, about 3 s a call |
-| Neuron output | JSON with a kind per thought | Plain lines, most important first, each ending in its input numbers, e.g. `The dog may chase the cat [1, 2]`; at most 3 |
-| Thoughts held per neuron | 6 | 3 |
+| Neuron output | JSON with a kind per thought | Plain lines, most important first, each ending in its input numbers, e.g. `The dog may chase the cat [1, 2]`; at most 10 |
+| Thoughts held per neuron | 6 | F 3, T 10 |
 | Tick cap | 10 | 24 |
 | Decay | 20% per tick | 10% per tick |
 
@@ -446,13 +446,16 @@ chance.
   "same" only if its inputs agree with each other and with it by word overlap
   (`merge_overlap` 0.5). Everything else is "new" and averages; restating the
   task needs no category of its own, because "new" already can't build weight.
-- **F also reads only the top line.** Each neuron writes its lines most
-  important first. An F neuron keeps only the first one (`top_lines` 1), and
-  that line gets its inputs' full weight; inputs that only the dropped lines
-  used are consumed, not passed through. (In run 9 the kept line got only its
-  share, as if the dropped lines still took theirs, so weight drained at every
-  layer and neither F type ever acted.) T keeps all of them. The 60% threshold
-  stays as well. The order is the small model's own judgement of importance.
+- **F focuses on a few ideas, T weighs many.** Every neuron gets the same
+  prompt and writes up to 10 lines, most important first. An F neuron keeps
+  its top 3 lines and holds 3 thoughts; a T neuron keeps all 10 and holds 10.
+  The lines an F neuron keeps get their inputs' full weight; inputs that only
+  the dropped lines used are consumed, not passed through. The 60% vs 10%
+  threshold stays. The order is the small model's own judgement of importance.
+  (Run 8 tried keeping only the top line, on top of the threshold. With 7
+  layers that collapsed an F mind onto one thought: in run 10 ENFP's whole mind
+  was "A world-renowned scientist cannot swim". Run 9 also showed a bug: the
+  kept line got only its share, as if the dropped lines still took theirs.)
 - **Senses and motor stay on 4B.** They are shared by every type and run only
   a handful of times. In run 8, 1B sensors reduced the prompt to single words
   ("boat", "mother", "child"), losing "smart", "cannot swim" and even "save 3".

@@ -227,7 +227,7 @@ class Mind:
             # threshold, then each tick acts on its strongest thought (after P's noise).
             if c_inbox:
                 c_store = merge_same_text(c_store + c_habit.apply(c_inbox))
-            c_store = threshold_and_cap(c_store, self.p.threshold, floor, self.fixed.capacity)
+            c_store = threshold_and_cap(c_store, self.p.threshold, floor, self.p.capacity)
             if c_store:
                 log(tick, "C", c_store)
                 choice = self._choose(c_store, noise_rng)

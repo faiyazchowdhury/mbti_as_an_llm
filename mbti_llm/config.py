@@ -14,10 +14,9 @@ class Fixed:
     """Identical for every personality. Changing these changes the 'species', not the type."""
 
     sensors: int = 6               # number of sense cells
-    capacity: int = 3              # max thoughts a neuron holds (small: many cheap neurons, not a few deep ones)
-    max_outputs: int = 3           # max lines a neuron's LLM writes per firing, most important first
+    max_outputs: int = 10          # max lines a neuron's LLM writes per firing, most important first (same prompt for all)
     merge_overlap: float = 0.5     # word overlap at which code counts an output as a restatement of its inputs
-    neuron_max_tokens: int = 120   # a neuron writes a few short lines, nothing more
+    neuron_max_tokens: int = 300   # room for up to 10 short lines
     motor_intentions: int = 12     # strongest accumulated intentions the motor sees
     motor_min_share: float = 0.1   # an option the motor may name needs this share of the intentions' weight
     goal_weight: float = 10.0      # total weight of the goal broadcast, split across the first layer
@@ -51,6 +50,7 @@ class Personality:
     layers: list[int] = field(default_factory=lambda: [8] * 7)  # N: perception widths, inward
     threshold: float = 0.1              # F: drop thoughts below threshold x strongest in the list
     top_lines: int = 0                  # F: keep only a neuron's top N lines (0 = all it writes)
+    capacity: int = 10                  # F: max thoughts a neuron (and consciousness) holds
     P: float = 0.0                      # P: exploration, 0 (J) to 1 (P); drives noradrenaline and dopamine novelty
     noise_at: str = "consciousness"     # where noradrenaline's weight noise acts: "consciousness" or "everywhere"
     decay: float = 0.1                  # working memory: fraction of weight lost per tick
@@ -72,7 +72,8 @@ DIALS = {
     # 0.73 = the old 3-layer network's chance of a loop along a path (1 - 0.65^3).
     "I": [("p_I", 0.0, 0.73)],
     "N": [("layers", [8] * 7, [8, 4, 2, 4, 8, 4, 2])],   # an hourglass: compress, expand, compress
-    "F": [("threshold", 0.1, 0.6), ("top_lines", 0, 1)],
+    # F focuses on a few ideas, T weighs many: lines kept and thoughts held.
+    "F": [("threshold", 0.1, 0.6), ("top_lines", 10, 3), ("capacity", 10, 3)],
     "P": [("P", 0.0, 1.0)],
 }
 
