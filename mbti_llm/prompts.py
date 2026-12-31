@@ -21,31 +21,7 @@ Rules:
 - Do not comment on the thinking itself (such as how hard or complex a decision is).
 - Never change the facts in the inputs.
 
-Example 1:
-Inputs:
-1. The road is wet
-2. It rained this morning
-3. The bakery opens at 8
-4. We must decide when to leave
-Output:
-{{"thoughts": [
-  {{"text": "The rain left the roads wet, so the drive to the bakery will be slower and we may arrive after it opens at 8.", "from": [1, 2, 3]}},
-  {{"text": "We need to decide when to leave, and leaving early makes up for the slow roads.", "from": [4, 1]}}
-]}}
-
-Example 2:
-Inputs:
-1. A cat is in the garden
-2. A dog is in the garden
-3. The gate is open
-4. There is a cat in the garden
-Output:
-{{"thoughts": [
-  {{"text": "A cat is in the garden.", "from": [1, 4]}},
-  {{"text": "The dog may chase the cat out through the open gate, and then the cat could get lost on the street.", "from": [1, 2, 3]}}
-]}}
-
-Reply as JSON only.
+Reply as JSON only: {{"thoughts": [{{"text": "...", "from": [1, 2]}}]}}
 
 Inputs:
 {inputs}

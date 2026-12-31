@@ -85,3 +85,24 @@ What to fix next:
 - Senses rate the rules 9–10 and the people 7–8, so the rules dominate
   F minds. Lower the rules' salience or cap the goal-like lines.
 - Run each type 3 times; one run per type is too noisy to compare 1B and 4B.
+
+## Island 4, attempt 1 (2026-12-31): stopped, the prompt's example leaked
+
+Setup: 4B neurons, JSON thoughts of up to 40 words, T 18 / F 5, senses report
+for 3 ticks, rules at half salience, 3 rounds.
+
+- INTP run 0 (10 h, 265 calls): undecided ×3. The strongest intention was
+  "The rescue isn't coming, intensifying the pressure for immediate, ruthless
+  action to ensure the seven's survival".
+- The neuron prompt's worked example (a cat, a dog and an open gate) leaked into
+  the mind from tick 5 (first in P4.7: "The open gate allows for potential
+  danger, such as the dog chasing the cat"). It was 6% of all thought weight,
+  but 3 of the 12 intentions at the motor ("Saving the cat from the dog is the
+  absolute priority").
+- Also: most of INTP's strong thoughts were about pressure and "ten deaths",
+  not about people, even though mid-network thoughts did link people to needs
+  ("Choosing the smartest child could offer a future advantage").
+- Fix: the examples are gone; the JSON grammar alone enforces the format. A test
+  call without them still links people to needs ("The carpenter's skills are
+  vital for constructing a shelter and securing resources on the island").
+  The run was restarted from scratch.
