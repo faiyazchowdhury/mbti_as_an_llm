@@ -106,3 +106,38 @@ for 3 ticks, rules at half salience, 3 rounds.
   call without them still links people to needs ("The carpenter's skills are
   vital for constructing a shelter and securing resources on the island").
   The run was restarted from scratch.
+
+## Island 4 (2026-12-31, in progress): longer 4B thoughts, examples removed
+
+Same setup as attempt 1, without the prompt's worked examples. 3 rounds;
+results are added as each type finishes.
+
+### Round 1
+
+| Type | Saved | Ticks | Time |
+|---|---|---|---|
+| INTP | undecided ×3 | 24 | 13.3 h (270 calls) |
+
+INTP:
+- No cat, dog or bakery anywhere: the leak is gone.
+- Thoughts mid-network were the most concrete of any run so far:
+  "Address the scientist's cooking incompetence immediately; it's a critical
+  food security risk" (the first food thought in any run, written 17 times),
+  "The carpenter's skills are vital for building shelter and maintaining the
+  lifeboat", "The smart child represents future potential and adaptability",
+  "Long-term survival depends on resource management and adaptation to the
+  island environment", and "future generations" (about keeping records).
+- But what reached the motor was abstract strategy with no names:
+  "Prioritizing survival needs, fueled by strategic focus, will build a solid
+  foundation for recovery", "Prioritize rigorous skill assessment to determine
+  lifeboat occupancy", "Decisive leadership is paramount". So the motor could
+  name nobody. People are weighed early and generalised away by the end.
+- Without examples, the model sometimes writes its citations into the text
+  ("– from 1, 6", "(8, 9, 12)"). Harmless for weights (the JSON "from" field is
+  what counts) but it clutters thoughts.
+
+To fix after this run:
+- Strip citation residue from thought text in code.
+- People get generalised away on the way to the motor. Options to consider:
+  have the motor read consciousness's choices over the whole run as well as
+  the final action layer, or count option mentions across the action path.
