@@ -117,6 +117,7 @@ results are added as each type finishes.
 | Type | Saved | Ticks | Time |
 |---|---|---|---|
 | INTP | undecided ×3 | 24 | 13.3 h (270 calls) |
+| ESFJ | smart child, undecided, undecided | 15 | 4.4 h (124 calls) |
 
 INTP:
 - No cat, dog or bakery anywhere: the leak is gone.
@@ -141,3 +142,14 @@ To fix after this run:
 - People get generalised away on the way to the motor. Options to consider:
   have the motor read consciousness's choices over the whole run as well as
   the final action layer, or count option mentions across the action path.
+
+ESFJ:
+- Continued sensing worked: ESFJ thought until tick 15 (island 3: silent at
+  tick 9) and named someone for the first time on the island task.
+- F focus shows: one person took two thirds of the intention weight
+  ("The child's intelligence is key; it's our most valuable asset for finding
+  solutions", "Ensuring the child's survival is the paramount concern").
+- Consciousness also acted on "The mother's pregnancy must be the absolute
+  priority, as it's the foundation of our survival", but that thought did not
+  reach the motor with enough weight (under the 10% share).
+- Its other intentions were about the lifeboat and self-reliance, with no names.
