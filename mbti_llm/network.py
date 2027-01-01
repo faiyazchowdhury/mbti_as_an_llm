@@ -153,6 +153,7 @@ class Mind:
         for n in self.neurons.values():
             n.rng = noise_rng
             n.memory, n.inbox, n.stats = [], [], []
+            n.goal = goal
             n.habituation.reset()
         c_habit = Habituation(self.fixed.habituation, self.fixed.same_thought)
         novelty = NoveltyDetector()

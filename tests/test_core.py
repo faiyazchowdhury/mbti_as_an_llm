@@ -325,3 +325,12 @@ def test_senses_keep_reporting_and_fade():
     sensed = [ws for ws in got if ws]
     assert len(sensed) >= fixed.sense_ticks          # one E mind, still fed after the first wave
     assert max(sensed[1]) < max(sensed[0])           # habituation fades the repeats
+
+
+def test_neuron_prompt_carries_goal_only_when_given():
+    from mbti_llm.prompts import neuron_prompt
+    with_goal = neuron_prompt("1. x", 5, "Choose which 3 people to save.")
+    assert "Choose which 3 people to save." in with_goal
+    assert "name every choice it asks for" in with_goal
+    plain = neuron_prompt("1. x", 5)
+    assert "working on" not in plain and "{" not in plain.replace("{{", "").split("Reply as JSON only:")[0]

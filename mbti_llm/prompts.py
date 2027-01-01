@@ -10,7 +10,7 @@ import json
 
 
 NEURON_PROMPT = """You are one small part of a larger mind. You receive thoughts and write the thoughts that come next.
-
+{goal_block}
 Rules:
 - Write at most {max_out} thoughts, the most important first.
 - Each thought is one idea in one or two sentences (at most 40 words): say what it is and why it matters or what it leads to.
@@ -19,13 +19,29 @@ Rules:
 - Merge inputs only if they say the same thing in different words.
 - You may go beyond the inputs: what happens next, what this leads to, why it matters later.
 - Do not comment on the thinking itself (such as how hard or complex a decision is).
-- Never change the facts in the inputs.
+- Never change the facts in the inputs.{goal_rule}
 
 Reply as JSON only: {{"thoughts": [{{"text": "...", "from": [1, 2]}}]}}
 
 Inputs:
 {inputs}
 Output:"""
+
+# With a goal, every neuron (in every personality, word for word) keeps the
+# question in view and writes at least one thought that answers it in full.
+# Without this, people were weighed mid-network but only general strategy
+# reached the motor (island 4 round 1).
+GOAL_BLOCK = "\nThe mind is working on: {goal}\n"
+GOAL_RULE = ("\n- At least one thought must answer what the mind is working on in full: "
+             "name every choice it asks for, with the reason, using only what the inputs say.")
+
+
+def neuron_prompt(inputs: str, max_out: int, goal: str | None = None) -> str:
+    return NEURON_PROMPT.format(
+        inputs=inputs, max_out=max_out,
+        goal_block=GOAL_BLOCK.format(goal=goal) if goal else "",
+        goal_rule=GOAL_RULE if goal else "")
+
 
 NEURON_SCHEMA = {
     "type": "object",

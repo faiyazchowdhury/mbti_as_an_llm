@@ -190,3 +190,45 @@ Round 1 overall:
   ESFJ the child, ENFP the doctor, INTJ the carpenter. No type named three.
 - The same pattern shows in all four: people are weighed in the middle layers
   and replaced by general strategy by the time thoughts reach the motor.
+
+### Why round 1 saved at most one person
+
+Share of thought weight that names a person, by layer (round 1):
+
+| Type | P0 | P3 | P6 | C (chosen) | A0 (action) | M (motor) |
+|---|---|---|---|---|---|---|
+| INTP | 42% | 32% | 20% | 23% | 3% | 4% |
+| ESFJ | 59% | 53% | 55% | 48% | 57% | 60% |
+| ENFP | 65% | 35% | 34% | 38% | 16% | 11% |
+| INTJ | 64% | 52% | 38% | 50% | 14% | 18% |
+
+- People are present all through the middle layers. They are lost at the end:
+  consciousness acts on one thought per tick, and about half its picks are
+  general ("Ensuring the survival of all ten people remains the core
+  objective"). The action layer only sees that pick, so when the pick has no
+  name, nothing it writes can have one.
+- General thoughts win because they collect weight: the same idea restated
+  by many neurons merges and its shares add up, while each person is one
+  thought with one share. The motor sums intentions over the run, so a
+  general idea chosen at several ticks outweighs a person chosen once.
+- The motor needs 10% of the intention weight per person, so three people
+  need 30% of it naming people. Only ESFJ got there, and its weight was on
+  one person (the child, 66%).
+- Nothing asks for a full answer: every neuron weighs parts, none writes
+  "save A, B and C". No thought about three people exists to be chosen.
+- Counting error (mostly INTJ): at tick 2 a P0 neuron wrote "With six
+  chosen, four others will perish". It became "saving the four lives is
+  the first priority" and "the survival of all ten people", which was INTJ's
+  strongest intention (523 mentions of "four"). INTP got "seven" right.
+- Keyword gap: "the strongest individual" didn't count for the strong caring
+  man. Added "strongest" to the keywords.
+
+Fix tried: every neuron sees the goal and must write at least one thought
+that answers it in full (the same prompt for every neuron and type). Probe
+on one call each:
+- Middle layer (INTJ P5.2, tick 12, inputs naming the mother, the strong man
+  and the author): without the rule, 18 separate weighings; with it, "I am
+  choosing the pregnant mother, the strongest individual, and the author",
+  written four times in the reply.
+- Action layer (INTJ A0, tick 14, inputs with no names): no names either
+  way. The rule can't bring back people the inputs no longer mention.

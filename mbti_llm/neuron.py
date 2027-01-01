@@ -24,7 +24,7 @@ import re
 from .config import Fixed, Personality
 from .llm import LLM
 from .mind import Thought, merge_same_text
-from .prompts import NEURON_PROMPT, neuron_schema, numbered
+from .prompts import neuron_prompt, neuron_schema, numbered
 
 
 STOPWORDS = frozenset("""
@@ -231,6 +231,7 @@ class Neuron:
         self.memory: list[Thought] = []
         self.inbox: list[Thought] = []
         self.habituation = Habituation(fixed.habituation, fixed.same_thought)
+        self.goal: str | None = None  # the task's question, the same for every neuron
         self.stats: list[dict] = []   # per firing: inputs in, thoughts out (watch for over-merging)
 
     def fire(self, novelty: "NoveltyDetector | None" = None, call_seed: int = 0) -> list[Thought]:
@@ -240,7 +241,7 @@ class Neuron:
         self.inbox = []
         if not inputs:
             return []
-        prompt = NEURON_PROMPT.format(inputs=numbered([t.text for t in inputs]), max_out=self.fixed.max_outputs)
+        prompt = neuron_prompt(numbered([t.text for t in inputs]), self.fixed.max_outputs, self.goal)
         temperature = self.fixed.ne_temperature_per_P * self.p.P
         reply = self.llm.json_call(prompt, neuron_schema(self.fixed.max_outputs),
                                    temperature=temperature, seed=call_seed,
