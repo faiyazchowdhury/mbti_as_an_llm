@@ -119,6 +119,7 @@ results are added as each type finishes.
 | INTP | undecided ×3 | 24 | 13.3 h (270 calls) |
 | ESFJ | smart child, undecided, undecided | 15 | 4.4 h (124 calls) |
 | ENFP | doctor, undecided, undecided | 15 | 3.7 h (111 calls) |
+| INTJ | carpenter, undecided, undecided | 24 | 8.2 h after a restart (179 calls + 118 cached) |
 
 INTP:
 - No cat, dog or bakery anywhere: the leak is gone.
@@ -167,3 +168,25 @@ ENFP:
   who cannot cook).
 - No future-generations thought this time; the pregnant mother was restated
   but not reasoned about.
+
+INTJ:
+- Ran all 24 ticks (it has loops to rewire, like INTP) and named one person:
+  "The carpenter's skills are vital for shelter construction, directly
+  addressing the immediate need for protection from the elements" (support
+  0.207, the 2nd strongest intention).
+- Its strongest intention dismissed the scientist: "Immediate survival is
+  paramount; scientific knowledge is irrelevant in this situation".
+- Consciousness moved across people over the run: the child's intelligence
+  (ticks 10 and 24), the author (13), the musician for morale (15), the
+  carpenter (18), the scientist as secondary (20). Only the carpenter got
+  enough weight to the motor.
+- T capacity shows: thoughts stay plural but settle on broad principles
+  ("Four people will perish due to limited resources", "A thorough
+  assessment of the island's resources") that repeat for several ticks.
+- Citation residue appears in intentions too ("From 1, 2.").
+
+Round 1 overall:
+- Every type except INTP named someone, and each named a different person:
+  ESFJ the child, ENFP the doctor, INTJ the carpenter. No type named three.
+- The same pattern shows in all four: people are weighed in the middle layers
+  and replaced by general strategy by the time thoughts reach the motor.
