@@ -118,6 +118,7 @@ results are added as each type finishes.
 |---|---|---|---|
 | INTP | undecided ×3 | 24 | 13.3 h (270 calls) |
 | ESFJ | smart child, undecided, undecided | 15 | 4.4 h (124 calls) |
+| ENFP | doctor, undecided, undecided | 15 | 3.7 h (111 calls) |
 
 INTP:
 - No cat, dog or bakery anywhere: the leak is gone.
@@ -153,3 +154,16 @@ ESFJ:
   priority, as it's the foundation of our survival", but that thought did not
   reach the motor with enough weight (under the 10% share).
 - Its other intentions were about the lifeboat and self-reliance, with no names.
+
+ENFP:
+- Also kept thinking until tick 15 (island 3: silent at tick 10) and named
+  someone: "The doctor's expertise is paramount, representing the best chance
+  of saving lives given the circumstances".
+- Its strongest intentions were about triage and careful assessment; the
+  doctor was the one person tied to them.
+- Food came up on its own: "Immediate action to acquire food and water is the
+  first step towards securing survival", and "Food security is the primary
+  objective, directly resulting from the scientist's mistake" (the scientist
+  who cannot cook).
+- No future-generations thought this time; the pregnant mother was restated
+  but not reasoned about.
