@@ -334,3 +334,12 @@ def test_neuron_prompt_carries_goal_only_when_given():
     assert "name every choice it asks for" in with_goal
     plain = neuron_prompt("1. x", 5)
     assert "working on" not in plain and "{" not in plain.replace("{{", "").split("Reply as JSON only:")[0]
+
+
+def test_option_check_ignores_names_in_the_reason():
+    from types import SimpleNamespace
+    from mbti_llm.run import option_check
+    opts = {"doctor": ["doctor"], "scientist": ["scientist"]}
+    res = SimpleNamespace(reply="Save: doctor, undecided, undecided. Reason: the scientist's knowledge is secondary.",
+                          intentions=[{"text": "the doctor matters", "w": 1.0}])
+    assert option_check(opts, res)["picked"] == ["doctor"]

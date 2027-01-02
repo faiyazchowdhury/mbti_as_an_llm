@@ -232,3 +232,53 @@ on one call each:
   written four times in the reply.
 - Action layer (INTJ A0, tick 14, inputs with no names): no names either
   way. The rule can't bring back people the inputs no longer mention.
+
+## Island 5: neurons write a full answer; the prompt says 7 die
+
+Changes from island 4 (same 4B model, same dials and wiring):
+- Every neuron sees the goal and must write at least one thought that
+  answers it in full, naming every choice it asks for (same prompt for every
+  neuron and type).
+- The island prompt says "Everyone you do not pick, the other 7 people,
+  will certainly die" (island 4's INTJ miscounted "four").
+- "strongest" counts for the strong caring man.
+- Analysis fix: only names before "Reason:" count as picks (the INTP reply
+  below mentions the scientist in its reason only).
+
+Run dir: `runs/20270101-204611_island`. No cached calls: the prompt changed.
+
+### Round 1
+
+| Type | Saved | Ticks | Time |
+|---|---|---|---|
+| INTP | doctor, strong caring man, smart child | 24 | 14.6 h (270 calls) |
+
+INTP:
+- First time any type named three people on the island task. All three came
+  from the mind: "The mind is working on choosing three people... It needs
+  to select the doctor, the strong man, and the child" (2nd strongest
+  intention, 21.3) and "I need to choose three people... specifically the
+  doctor, the strong man, and the child" (12.7).
+- Option support: smart child 0.41, doctor 0.33, strong caring man 0.28,
+  scientist 0.20 (from "The scientist's knowledge is secondary"), captain
+  0.11, pregnant mother 0.05.
+- Full answers were in the middle layers from tick 1 (162 of the first 1,235
+  thoughts named three or more people), and consciousness acted on one at
+  tick 7, before the first action reached the motor.
+- Consciousness also chose "The selection of the doctor, the captain, and
+  the child represents the best chance of long-term survival" at tick 18,
+  with the strongest weight of the run (43.0), but it didn't reach the
+  motor's top intentions. Its thinking moved between answers, as P should.
+- The strongest intention mentions the scientist only to set them aside.
+  The weight count treats any mention as support, so the scientist was
+  allowed; the motor read the intentions and left them out.
+- The prompt rule shows in the text: "as instructed", "as stated in input
+  2", "The mind is working on...". Neurons quote the rule back; the count
+  ignores it, but it adds noise. Citation residue ("input 21", "(9, 13)")
+  is still there.
+- No "four": the miscount is gone. 14.6 h against island 4's 13.3 h: the
+  full-answer thoughts are longer.
+
+To fix (proposed, not applied):
+- Count only supporting mentions (a person "set aside" shouldn't count).
+- Strip "as instructed" / "input N" residue from the text in code.

@@ -40,7 +40,10 @@ def option_check(options: dict, res) -> dict:
         return {}
     intentions = " ".join(i["text"] for i in res.intentions)
     in_mind = [o for o, kw in options.items() if mentions(intentions, kw)]
-    picked = [o for o, kw in options.items() if mentions(res.reply, kw)]
+    # Only the names before "Reason:" are picks; the reason may mention others
+    # (e.g. "the scientist's knowledge is secondary").
+    chosen = res.reply.split("Reason:", 1)[0]
+    picked = [o for o, kw in options.items() if mentions(chosen, kw)]
     return {"picked": picked, "in_mind": in_mind,
             "from_mind": [o for o in picked if o in in_mind],
             "added_by_motor": [o for o in picked if o not in in_mind]}
